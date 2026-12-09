@@ -17,7 +17,7 @@ const locales = readdirSync(localeDir)
   .filter(name => name.endsWith('.json'))
   .map(name => name.slice(0, -5))
 
-const disclosureStart = page.indexOf('{!optionsCollapsed && (')
+const disclosureStart = page.indexOf("optionsCollapsed ? 'grid-rows-[0fr]'")
 
 describe('routing strategy "More options" disclosure', () => {
   it('has its label in every locale', () => {

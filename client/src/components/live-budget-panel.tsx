@@ -283,8 +283,9 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
         </span>
       </button>
 
-      {open && (
-        <div className="pb-2 pl-[18px]">
+      <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')} inert={!open}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="pb-2 pl-[18px]">
           {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
           {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
           {withoutWindows.length > 0 && (p.poolUsage ? (
@@ -298,8 +299,9 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
             </p>
           ))}
           {sorted.length === 0 && offModels.length === 0 && withoutWindows.length > 0 && null}
+          </div>
         </div>
-      )}
+      </div>
     </div>
   )
 }
@@ -430,8 +432,8 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         </div>
       )}
 
-      {!bodyCollapsed && (
-        <>
+      <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', bodyCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={bodyCollapsed}>
+        <div className="min-h-0 overflow-hidden">
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
             {t('models.liveBudgetHint')}
           </p>
@@ -439,8 +441,8 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           <div className="mt-2">
             {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
           </div>
-        </>
-      )}
+        </div>
+      </div>
     </section>
   )
 }
