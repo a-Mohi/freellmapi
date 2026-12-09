@@ -145,6 +145,29 @@ describe('the OpenRouter free pool benches together until UTC midnight', () => {
     }
   });
 
+  it('benches openrouter/free separately when it hits its own limit', () => {
+    // A plain 429 on the router model benches only that model+key...
+    recordRetryableFailure(routeFor(routerModel, keyA), MINUTE_429(), newFallbackState());
+    expect(isOnCooldown(PLATFORM, routerModel.model_id, keyA)).toBe(true);
+    for (const m of freeModels) {
+      expect(isOnCooldown(PLATFORM, m.model_id, keyA), m.model_id).toBe(false);
+    }
+  });
+
+  it('even a pool-worded 429 on openrouter/free benches only itself, not the pool', () => {
+    // The daily-quota decision still benches the router model to UTC
+    // midnight on its own; the pool branch must not fire for it.
+    recordRetryableFailure(routeFor(routerModel, keyA), POOL_429(), newFallbackState());
+    expect(isOnCooldown(PLATFORM, routerModel.model_id, keyA)).toBe(true);
+    for (const m of freeModels) {
+      expect(isOnCooldown(PLATFORM, m.model_id, keyA), m.model_id).toBe(false);
+    }
+    const cds = getActiveCooldownsForKeys([keyA]).get(keyA) ?? [];
+    const cd = cds.find(c => c.modelId === routerModel.model_id);
+    expect(cd).toBeDefined();
+    expect(new Date(cd!.expiresAtMs).getUTCHours()).toBe(0);
+  });
+
   it('keeps a plain per-minute 429 on the per-model path', () => {
     recordRetryableFailure(routeFor(freeModels[0], keyA), MINUTE_429(), newFallbackState());
     expect(isOnCooldown(PLATFORM, freeModels[0].model_id, keyA)).toBe(true);
