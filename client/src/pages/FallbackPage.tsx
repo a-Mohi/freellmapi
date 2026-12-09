@@ -372,7 +372,23 @@ export default function FallbackPage() {
   // Sorting by the On column (#2162) only reorders the view: ranks and the
   // saved chain are untouched. Like filtering, it turns drag-to-reorder off,
   // since dragging within a re-sorted list would not map onto the chain.
-  const { sort: modelSort, toggle: toggleModelSort, sorted: sortedGroups } = useModelOnSort(orderedGroups, visibleGroups)
+  const { sort: modelSort, toggle: toggleModelSort, sorted: baseSortedGroups } = useModelOnSort(orderedGroups, visibleGroups)
+  // Unselected (toggled-off) models always sink to the bottom, so the models you
+  // actually route to stay on top however the table is filtered or sorted. This
+  // is skipped only in the draggable manual view, where the rows are the real
+  // chain order and any hidden reordering would fight drag-to-reorder. Array.sort
+  // is stable, so within each half the existing order (priority or the "On"
+  // sort) is preserved.
+  const sortedGroups = useMemo(() => {
+    const draggableNow = isManual && !filtersActive && !modelSort
+    if (draggableNow) return baseSortedGroups
+    const on: typeof baseSortedGroups = []
+    const off: typeof baseSortedGroups = []
+    for (const g of baseSortedGroups) {
+      (g.members.some(m => m.enabled) ? on : off).push(g)
+    }
+    return off.length ? [...on, ...off] : baseSortedGroups
+  }, [baseSortedGroups, isManual, filtersActive, modelSort])
   const draggable = isManual && !filtersActive && !modelSort
 
   // Progressive rendering: grow the row budget whenever the sentinel below the
