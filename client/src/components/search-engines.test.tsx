@@ -118,7 +118,8 @@ it('explains configured keys missing from the catalog without enrolling engines'
   expect(container.textContent).toContain('30 days')
   expect(container.textContent).toContain('test-catalog')
   expect(container.textContent).toContain('signature verification failed')
-  expect(container.querySelector('a[href="/premium"]')).not.toBeNull()
+  // The Premium page/route was removed, so the notice must not link to it.
+  expect(container.querySelector('a[href="/premium"]')).toBeNull()
   expect(container.querySelector('a[href="/keys"]')).not.toBeNull()
   expect(vi.mocked(apiFetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true)
 })
