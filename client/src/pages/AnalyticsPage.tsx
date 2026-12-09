@@ -31,7 +31,6 @@ import {
 } from 'lucide-react'
 import { apiFetch } from '@/lib/api'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { WrappedButton, WrappedDialog } from '@/components/wrapped-dialog'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogClose, DialogPopup, DialogTitle } from '@/components/ui/dialog'
@@ -60,6 +59,30 @@ const RANGE_LABEL_KEYS: Record<TimeRange, string> = {
   '30d': 'analytics.range30d',
   '90d': 'analytics.range90d',
   all: 'analytics.rangeAll',
+}
+
+// Timeline grouping: the server buckets by hour/day/week regardless of the
+// selected range, so a 90d view can be read by week and a 24h view by hour.
+// Persisted like the range; a fresh install defaults to the range's old
+// implicit bucket (hour for 24h, day otherwise).
+type Granularity = 'hour' | 'day' | 'week'
+
+const GRANULARITIES: Granularity[] = ['hour', 'day', 'week']
+
+const GRANULARITY_LABEL_KEYS: Record<Granularity, string> = {
+  hour: 'analytics.granularityHour',
+  day: 'analytics.granularityDay',
+  week: 'analytics.granularityWeek',
+}
+
+const GRANULARITY_KEY = 'analytics.granularity'
+
+function storedGranularity(range: TimeRange): Granularity {
+  try {
+    const v = localStorage.getItem(GRANULARITY_KEY)
+    if (v && (GRANULARITIES as string[]).includes(v)) return v as Granularity
+  } catch { /* ignore */ }
+  return range === '24h' ? 'hour' : 'day'
 }
 
 // The range toggle sticks: whichever window you last looked at is the one the
@@ -562,16 +585,14 @@ const chartVars = `
 export default function AnalyticsPage() {
   const { t } = useI18n()
   const [range, setRange] = useState<TimeRange>(storedRange)
-  const [wrappedOpen, setWrappedOpen] = useState(false)
-  // The 2026 Wrapped button shows in December only (server decides).
-  const { data: wrappedStatus } = useQuery({
-    queryKey: ['analytics', 'wrapped', 'status'],
-    queryFn: () => apiFetch<{ active: boolean }>('/api/analytics/wrapped/status'),
-    staleTime: 60 * 60 * 1000,
-  })
+  const [granularity, setGranularity] = useState<Granularity>(() => storedGranularity(range))
   const updateRange = (r: TimeRange) => {
     setRange(r)
     try { localStorage.setItem(RANGE_KEY, r) } catch { /* ignore */ }
+  }
+  const updateGranularity = (g: Granularity) => {
+    setGranularity(g)
+    try { localStorage.setItem(GRANULARITY_KEY, g) } catch { /* ignore */ }
   }
   // Capture "now" once at mount so the savings extrapolation below stays a pure
   // render (calling Date.now() during render is impure and non-deterministic).
@@ -610,8 +631,8 @@ export default function AnalyticsPage() {
   const tzOffset = -new Date().getTimezoneOffset()
 
   const { data: timeline = [] } = useQuery({
-    queryKey: ['analytics', 'timeline', range, tzOffset],
-    queryFn: () => apiFetch<TimelineBucket[]>(`/api/analytics/timeline?range=${range}&tzOffset=${tzOffset}`),
+    queryKey: ['analytics', 'timeline', range, granularity, tzOffset],
+    queryFn: () => apiFetch<TimelineBucket[]>(`/api/analytics/timeline?range=${range}&interval=${granularity}&tzOffset=${tzOffset}`),
   })
 
   const { data: byModel = [] } = useQuery({
@@ -751,7 +772,15 @@ export default function AnalyticsPage() {
         description={range === 'all' ? t('analytics.rangeAllNote') : t('analytics.description')}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {wrappedStatus?.active === true && <WrappedButton onClick={() => setWrappedOpen(true)} />}
+            <SegmentedControl
+              value={granularity}
+              onValueChange={updateGranularity}
+              options={GRANULARITIES.map(g => ({
+                value: g,
+                label: t(GRANULARITY_LABEL_KEYS[g]),
+              }))}
+              ariaLabel={t('analytics.granularityGroup')}
+            />
             <SegmentedControl
               value={range}
               onValueChange={updateRange}
@@ -812,9 +841,9 @@ export default function AnalyticsPage() {
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={timeline} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                    <XAxis dataKey="timestamp" tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} tickFormatter={formatTimelineTick} />
+                    <XAxis dataKey="timestamp" tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} tickFormatter={formatTimelineTick} interval="preserveStartEnd" minTickGap={32} />
                     <YAxis tick={axisStyle} tickLine={false} axisLine={false} />
-                    <Tooltip contentStyle={tooltipStyle} />
+                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => formatTimelineTick(String(v))} />
                     <Legend wrapperStyle={{ fontSize: 12 }} iconType="line" />
                     <Line type="monotone" dataKey="successCount" name={t('common.success')} stroke={primaryFill} strokeWidth={1.5} dot={false} />
                     <Line type="monotone" dataKey="failureCount" name={t('common.failures')} stroke="var(--destructive)" strokeWidth={1.5} dot={false} />
@@ -833,9 +862,9 @@ export default function AnalyticsPage() {
                 <ResponsiveContainer width="100%" height={240}>
                   <LineChart data={timeline} margin={{ top: 6, right: 6, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="2 4" stroke={gridStyle} />
-                    <XAxis dataKey="timestamp" tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} tickFormatter={formatTimelineTick} />
+                    <XAxis dataKey="timestamp" tick={axisStyle} tickLine={false} axisLine={{ stroke: gridStyle }} tickFormatter={formatTimelineTick} interval="preserveStartEnd" minTickGap={32} />
                     <YAxis tick={axisStyle} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatTokens(v)} />
-                    <Tooltip contentStyle={tooltipStyle} formatter={(value) => formatTokens(Number(value))} />
+                    <Tooltip contentStyle={tooltipStyle} labelFormatter={(v) => formatTimelineTick(String(v))} formatter={(value) => formatTokens(Number(value))} />
                     <Legend wrapperStyle={{ fontSize: 12 }} iconType="line" />
                     <Line type="monotone" dataKey="inputTokens" name={t('analytics.inputTokens')} stroke={seriesA} strokeWidth={2} dot={false} />
                     <Line type="monotone" dataKey="outputTokens" name={t('analytics.outputTokens')} stroke={seriesB} strokeWidth={2} dot={false} />
@@ -1265,7 +1294,6 @@ export default function AnalyticsPage() {
       </div>
 
       <RequestDetailDialog requestId={detailId} onClose={() => setDetailId(null)} />
-      {wrappedStatus?.active === true && <WrappedDialog open={wrappedOpen} onOpenChange={setWrappedOpen} />}
     </div>
   )
 }
