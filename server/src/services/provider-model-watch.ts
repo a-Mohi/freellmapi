@@ -415,7 +415,18 @@ export function listWatchedModels(db: Db, options: { includeGone?: boolean } = {
       ${options.includeGone ? '' : 'WHERE gone_at IS NULL'}
       ORDER BY last_seen_at DESC, platform, model_id`,
   ).all() as WatchRow[];
-  return rows.map(r => ({
+  // Only surface providers/endpoints that are still configured. A deleted or
+  // disabled key is never reached by a later pass, so its rows would otherwise
+  // linger as "live" forever (APINex kept showing after its key was removed).
+  const enabledKeys = db.prepare("SELECT platform, base_url FROM api_keys WHERE enabled = 1").all() as { platform: string; base_url: string | null }[];
+  const enabledPlatforms = new Set(enabledKeys.filter(k => k.platform !== 'custom').map(k => k.platform));
+  const enabledCustomScopes = new Set(
+    enabledKeys.filter(k => k.platform === 'custom').map(k => endpointScopeForBaseUrl(k.base_url)),
+  );
+  const visible = rows.filter(r => r.platform === 'custom'
+    ? enabledCustomScopes.has(r.endpoint_scope)
+    : enabledPlatforms.has(r.platform));
+  return visible.map(r => ({
     platform: r.platform,
     modelId: r.model_id,
     endpointScope: r.endpoint_scope,

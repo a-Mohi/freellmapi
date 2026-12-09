@@ -132,6 +132,23 @@ describe('groupRows', () => {
     expect(byMember(7).members.map(m => m.model_db_id)).toEqual([7]);
   });
 
+  it('joins a dated DeepSeek V4 Flash snapshot to the existing V4 Flash group', () => {
+    const rows = [
+      row(1, 'custom', 'DeepSeek-V4-Flash', 'DeepSeek-V4-Flash'),
+      row(2, 'custom', 'DeepSeek-V4-Flash', 'DeepSeek-V4-Flash'),
+      row(3, 'custom', 'deepseek-ai/DeepSeek-V4-Flash-0731', 'DeepSeek-V4-Flash-0731'),
+      row(4, 'custom', 'DeepSeek-V4.1-Flash', 'DeepSeek-V4.1-Flash'),
+    ];
+    rows[0]!.endpoint_scope = 'https://developer.amd.com.cn/radeon/api/v1';
+    rows[1]!.endpoint_scope = 'https://api.tokenlab.amd.com/v1';
+    rows[2]!.endpoint_scope = 'https://proxy.gonkabroker.com/v1';
+    rows[3]!.endpoint_scope = 'https://developer.amd.com.cn/radeon/api/v1';
+    const groups = groupRows(rows, NO_OVERRIDES);
+    const byMember = (id: number) => groups.find(g => g.members.some(m => m.model_db_id === id))!;
+    expect(byMember(1).members.map(m => m.model_db_id).sort()).toEqual([1, 2, 3]);
+    expect(byMember(4).members.map(m => m.model_db_id)).toEqual([4]);
+  });
+
   it('keeps models that differ by a meaningful char apart (Command R vs Command R+)', () => {
     const rows = [
       row(1, 'cohere', 'command-r-08-2024', 'Command R'),

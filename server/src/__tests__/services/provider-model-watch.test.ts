@@ -207,6 +207,18 @@ describe('provider model watch', () => {
     expect(listWatchedModels(getDb()).map(m => m.modelId)).not.toContain('new-decider');
   });
 
+  it('hides watch rows for providers whose key was removed or disabled', async () => {
+    addCustomKey('https://relay.example');
+    discover.mockResolvedValue([{ id: 'seen-model', ownedBy: null, contextWindow: 262144, isFree: true }]);
+    await runProviderModelWatch(getDb());
+    expect(listWatchedModels(getDb()).map(m => m.modelId)).toEqual(['seen-model']);
+
+    // The key is deleted: the scanner will never reach this endpoint again, so
+    // its stale observation must not keep surfacing in the panel.
+    getDb().prepare("DELETE FROM api_keys WHERE platform = 'custom'").run();
+    expect(listWatchedModels(getDb())).toEqual([]);
+  });
+
   it('a failing provider does not stop the others and clears nothing', async () => {
     addBuiltinKey('groq');
     addBuiltinKey('mistral');

@@ -170,6 +170,7 @@ export function normalizeModelIdKey(modelId: string): string {
     .replace(/:free$/, '')
     .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
+    .replace(/-\d{4}$/, '') // dated snapshot suffix: DeepSeek-V4-Flash-0731 ≡ DeepSeek-V4-Flash
     .replace(/-\d+(?:\.\d+)?b-a\d+(?:\.\d+)?b$/, '')
     .trim();
 }
@@ -266,16 +267,19 @@ export function groupRows(rows: GroupableRow[], ov: UnifyOverrides): ModelGroup[
     if (split) groupSplit[gi] = true;
   }
 
-  // Pass 2: union display groups that are the same served Nemotron model. The
-  // providers spell Nemotron MoE sizes inconsistently — a custom endpoint says
-  // `nvidia/nemotron-3.5-super-vl-120b-a12b` while Kilo/OpenRouter say
-  // `nvidia/nemotron-3.5-super-vl:free` under the display name "Nemotron 3.5
-  // Super VL" — so display tokens alone leave them apart. normalizeModelIdKey
-  // collapses the org prefix, `:free`, and the trailing total+active pair; when
-  // two groups land on the same canonical id they are one logical model.
-  // Scoped to Nemotron deliberately: a general id-union would rewrite the
-  // slug-collision behaviour the resolver tests pin down. Explicit splits are
-  // never unioned away.
+  // Pass 2: union display groups that are the same served model under a
+  // differently-spelled id. Two families need it today:
+  //  - Nemotron MoE sizes: a custom endpoint says
+  //    `nvidia/nemotron-3.5-super-vl-120b-a12b` while Kilo/OpenRouter say
+  //    `nvidia/nemotron-3.5-super-vl:free` under "Nemotron 3.5 Super VL".
+  //  - DeepSeek V4 Flash snapshots: Gonkabroker serves
+  //    `deepseek-ai/DeepSeek-V4-Flash-0731` while both AMD endpoints serve
+  //    `DeepSeek-V4-Flash` — same model, dated-snapshot suffix on one copy.
+  // normalizeModelIdKey collapses the org prefix, `:free`, the trailing
+  // total+active pair, and a trailing snapshot date; when two groups land on
+  // the same canonical id they are one logical model. Scoped to these families
+  // deliberately: a general id-union would rewrite the slug-collision
+  // behaviour the resolver tests pin down. Explicit splits are never unioned.
   const parent = initial.map((_, i) => i);
   const find = (x: number): number => {
     let r = x;
@@ -293,7 +297,7 @@ export function groupRows(rows: GroupableRow[], ov: UnifyOverrides): ModelGroup[
     if (groupSplit[gi]) return;
     for (const m of g.members) {
       const key = normalizeModelIdKey(m.model_id);
-      if (!key.startsWith('nemotron-')) continue;
+      if (!key.startsWith('nemotron-') && !/^deepseek-v4(?:\.1)?-flash(?:-|$)/.test(key)) continue;
       const prev = firstByCanonical.get(key);
       if (prev === undefined) firstByCanonical.set(key, gi);
       else if (prev !== gi && !groupSplit[prev]) union(prev, gi);
