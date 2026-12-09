@@ -169,11 +169,32 @@ describe('LiveBudgetPanel', () => {
     render(mk(8, 1000))
     render(mk(16, 2000))
     const sparks = container.querySelectorAll('[data-testid="sparkline"]')
-    expect(sparks.length).toBeGreaterThanOrEqual(2) // header trend + per-model trend
+    expect(sparks.length).toBe(1) // the one header trend line; rows have none
     const pts = sparks[0].querySelector('polyline')!.getAttribute('points')!.trim().split(/\s+/).map(p => p.split(',').map(Number))
     expect(pts.length).toBeGreaterThanOrEqual(2)
     // Line rises (screen y decreases) as usage approaches the limit.
     expect(pts[pts.length - 1]![1]).toBeLessThan(pts[0]![1])
+  })
+
+  it('sizes the stacked bar by remaining headroom in the tightest window', () => {
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        models: [
+          model({ modelDbId: 1, displayName: 'Idle Model', windows: { ...noWindows(), rpm: win(0, 30) } }),
+          model({ modelDbId: 2, displayName: 'Hot Model', windows: { ...noWindows(), rpm: win(27, 30) } }),
+        ],
+      })],
+    })
+    const seg = (name: string) =>
+      parseFloat(([...container.querySelectorAll('div[title]')].find(d => (d as HTMLElement).title.includes(name)) as HTMLElement).style.width)
+    const idle = seg('Idle Model')
+    const hot = seg('Hot Model')
+    // Headroom 1.0 vs 0.1 of the tightest window -> ~91% vs ~9% of the bar.
+    expect(idle).toBeGreaterThan(85)
+    expect(hot).toBeLessThan(15)
+    expect(idle + hot).toBeCloseTo(100, 5)
   })
 
   it('hides zero-info reported chips ("0 left" with no limit)', () => {

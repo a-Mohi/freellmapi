@@ -186,7 +186,7 @@ function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
   )
 }
 
-function ModelRow({ m, color, spark }: { m: LiveBudgetModel; color: string; spark?: number[] }) {
+function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
   const pressure = pressureOf(m)
   return (
     <div
@@ -195,7 +195,6 @@ function ModelRow({ m, color, spark }: { m: LiveBudgetModel; color: string; spar
     >
       <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
       <span className="min-w-0 flex-1 truncate text-xs" title={m.displayName}>{m.displayName}</span>
-      {spark && spark.length > 0 && <Sparkline values={spark} width={64} height={16} />}
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
       </span>
@@ -208,7 +207,7 @@ function ModelRow({ m, color, spark }: { m: LiveBudgetModel; color: string; spar
   )
 }
 
-function ProviderSection({ p, sparkByModel }: { p: LiveBudgetProvider; sparkByModel?: Map<number, number[]> }) {
+function ProviderSection({ p }: { p: LiveBudgetProvider }) {
   const { t } = useI18n()
   const color = platformColor(p.providerKey)
   const name = providerName(p)
@@ -246,8 +245,8 @@ function ProviderSection({ p, sparkByModel }: { p: LiveBudgetProvider; sparkByMo
 
       {open && (
         <div className="pb-2 pl-[18px]">
-          {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} spark={sparkByModel?.get(m.modelDbId)} />)}
-          {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} spark={sparkByModel?.get(m.modelDbId)} />)}
+          {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
+          {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
           {withoutWindows.length > 0 && (
             <p className="pt-1.5 text-[11px] text-muted-foreground" title={t('models.liveBudgetNoWindowsTitle')}>
               {t('models.liveBudgetNoWindows', { count: withoutWindows.length })}
@@ -298,26 +297,44 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
     return best
   }, [data])
 
-  // Pressure history sampled on every poll (30s): overall tightest ratio for
-  // the header line graph, per-model series for the row sparklines. Deduped
-  // by the payload timestamp so re-renders don't double-sample.
-  const [history, setHistory] = useState<{ at: number; overall: number[]; byModel: Map<number, number[]> }>(
-    () => ({ at: 0, overall: [], byModel: new Map() }),
-  )
+  // Overall tightest-pressure history, sampled on every poll (30s) for the
+  // header line graph. Deduped by payload timestamp so re-renders don't
+  // double-sample.
+  const [history, setHistory] = useState<{ at: number; overall: number[] }>(() => ({ at: 0, overall: [] }))
   useEffect(() => {
     setHistory(prev => {
       if (prev.at === data.generatedAtMs) return prev
-      const byModel = new Map(prev.byModel)
       let overall = 0
       for (const p of data.providers) {
         for (const m of p.models) {
-          const pr = pressureOf(m)
-          if (m.enabled) overall = Math.max(overall, pr)
-          byModel.set(m.modelDbId, [...(byModel.get(m.modelDbId) ?? []), pr].slice(-40))
+          if (m.enabled) overall = Math.max(overall, pressureOf(m))
         }
       }
-      return { at: data.generatedAtMs, overall: [...prev.overall, overall].slice(-80), byModel }
+      return { at: data.generatedAtMs, overall: [...prev.overall, overall].slice(-80) }
     })
+  }, [data])
+
+  // The one stacked bar (like the original panel): each enabled model's
+  // segment is its REMAINING headroom in its tightest window, so segments
+  // visibly shrink as a model approaches its limit — animated via CSS
+  // width transitions between polls.
+  const segments = useMemo(() => {
+    const rows: { key: number; title: string; color: string; headroom: number }[] = []
+    for (const p of data.providers) {
+      for (const m of p.models) {
+        if (!m.enabled) continue
+        const tight = tightestOf(m)
+        if (!tight) continue
+        rows.push({
+          key: m.modelDbId,
+          title: `${m.displayName} (${providerName(p)}): ${tight.kind.toUpperCase()} ${fmtWindow(tight.kind, tight.used)}/${fmtWindow(tight.kind, tight.limit)} used`,
+          color: platformColor(p.providerKey),
+          headroom: Math.max(0, 1 - tight.ratio),
+        })
+      }
+    }
+    const total = rows.reduce((s, r) => s + r.headroom, 0)
+    return { rows, total }
   }, [data])
 
   return (
@@ -365,12 +382,25 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         </div>
       </div>
 
+      {segments.rows.length > 0 && segments.total > 0 && (
+        <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border/40">
+          {segments.rows.map(r => (
+            <div
+              key={r.key}
+              title={r.title}
+              className="h-full transition-[width] duration-700 ease-out"
+              style={{ width: `${(r.headroom / segments.total) * 100}%`, backgroundColor: r.color }}
+            />
+          ))}
+        </div>
+      )}
+
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
         {t('models.liveBudgetHint')}
       </p>
 
       <div className="mt-2">
-        {providers.map(p => <ProviderSection key={p.providerKey} p={p} sparkByModel={history.byModel} />)}
+        {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
       </div>
     </section>
   )
