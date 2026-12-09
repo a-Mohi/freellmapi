@@ -128,7 +128,7 @@ export function ProxySettingsSection() {
             disabled={saveProxy.isPending || !data}
           />
           {active && enabled && (
-            <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
+            <span className="text-[11px] px-2 py-0.5 rounded-[3px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-medium">
               {t('common.active')}
             </span>
           )}

@@ -41,8 +41,8 @@ function OutlookPool({ pool, generatedAt, windowMinutes, minimumRequests }: {
             <div><strong className="text-xl font-medium tabular-nums text-foreground">{number(pool.remaining)}</strong>{' / '}{number(pool.limit)}{' '}{t(reportedOnly ? 'keys.outlookLastReported' : 'keys.outlookRequestsLeft')}</div>
             <span className="tabular-nums text-foreground">{number(pool.remainingPct)}%</span>
           </div>
-          <div className="my-3 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={t('keys.quotaRemaining')} aria-valuenow={pool.remainingPct} aria-valuemin={0} aria-valuemax={100}>
-            <div className={cn('h-full rounded-full bg-foreground/40', pool.warning && 'bg-amber-500/80')} style={{ width: `${pool.remainingPct}%` }} />
+          <div className="my-3 h-1 overflow-hidden rounded-[3px] bg-muted" role="progressbar" aria-label={t('keys.quotaRemaining')} aria-valuenow={pool.remainingPct} aria-valuemin={0} aria-valuemax={100}>
+            <div className={cn('h-full rounded-[3px] bg-foreground/40', pool.warning && 'bg-amber-500/80')} style={{ width: `${pool.remainingPct}%` }} />
           </div>
         </>
       ) : <p className="my-3 text-sm text-muted-foreground">{pool.remaining != null

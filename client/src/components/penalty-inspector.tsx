@@ -144,7 +144,7 @@ export function PenaltyInspector() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+          <span className="rounded-[3px] bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
             {t('penaltyInspector.rowCount', { count: rows.length })}
           </span>
           <ChevronDown className={`size-4 text-muted-foreground transition-transform ${collapsed ? '-rotate-90' : ''}`} />
@@ -172,7 +172,7 @@ export function PenaltyInspector() {
                 <span className="truncate text-sm font-medium">{row.displayName}</span>
                 <span className="text-xs text-muted-foreground">{row.platform}</span>
                 {!row.fallbackEnabled && (
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span className="rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     {t('penaltyInspector.offChain')}
                   </span>
                 )}
@@ -180,7 +180,7 @@ export function PenaltyInspector() {
               <code className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">{row.modelId}</code>
               <div className="mt-2 flex flex-wrap gap-1">
                 {row.reasons.map(reason => (
-                  <span key={reason} className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                  <span key={reason} className="rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                     {t(`penaltyInspector.reasons.${reason}`)}
                   </span>
                 ))}
@@ -190,7 +190,7 @@ export function PenaltyInspector() {
             <div className="flex flex-col gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-1.5">
                 <Gauge className="size-3.5 text-muted-foreground" />
-                <span className={`rounded-full px-2 py-0.5 tabular-nums ${penaltyClass(row.penalty.value)}`}>
+                <span className={`rounded-[3px] px-2 py-0.5 tabular-nums ${penaltyClass(row.penalty.value)}`}>
                   {t('penaltyInspector.penaltyValue', { value: row.penalty.value })}
                 </span>
                 {row.penalty.value > 0 && (
@@ -204,7 +204,7 @@ export function PenaltyInspector() {
                 {row.cooldowns.length === 0 ? (
                   <span className="text-muted-foreground">{t('penaltyInspector.noCooldown')}</span>
                 ) : row.cooldowns.map(cooldown => (
-                  <span key={`${cooldown.keyId}:${cooldown.expiresAtMs}`} className="inline-flex items-center gap-1 rounded-full bg-sky-600/15 px-2 py-0.5 text-sky-700 dark:text-sky-400">
+                  <span key={`${cooldown.keyId}:${cooldown.expiresAtMs}`} className="inline-flex items-center gap-1 rounded-[3px] bg-sky-600/15 px-2 py-0.5 text-sky-700 dark:text-sky-400">
                     {t('penaltyInspector.cooldownChip', {
                       key: cooldown.keyLabel || `#${cooldown.keyId}`,
                       time: formatDuration(cooldown.expiresInMs),
@@ -215,7 +215,7 @@ export function PenaltyInspector() {
                       disabled={resetCooldown.isPending}
                       aria-label={t('penaltyInspector.resetCooldown')}
                       title={t('penaltyInspector.resetCooldown')}
-                      className="rounded-full p-0.5 transition-colors hover:bg-sky-700/20 disabled:opacity-50"
+                      className="rounded-[3px] p-0.5 transition-colors hover:bg-sky-700/20 disabled:opacity-50"
                     >
                       <RefreshCcw className="size-3" />
                     </button>

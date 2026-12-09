@@ -123,7 +123,7 @@ export function ModelSelectDialog({
               {model.sizeLabel && (
                 <span
                   title={t('models.sizeLabel')}
-                  className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                  className="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
                 >
                   {model.sizeLabel}
                 </span>
@@ -131,7 +131,7 @@ export function ModelSelectDialog({
               {model.contextWindow !== null && model.contextWindow > 0 && (
                 <span
                   title={t('models.ctxTitle')}
-                  className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums"
+                  className="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums"
                 >
                   {t('models.ctxBadge', { size: formatContext(model.contextWindow) })}
                 </span>

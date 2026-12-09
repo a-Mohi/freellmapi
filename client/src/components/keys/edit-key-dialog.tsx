@@ -66,9 +66,9 @@ function CapUsageBar({ label, used, cap }: { label: string; used: number; cap: n
         aria-valuenow={pctShown}
         aria-valuemin={0}
         aria-valuemax={100}
-        className="h-1 w-full overflow-hidden rounded-full bg-muted"
+        className="h-1 w-full overflow-hidden rounded-[3px] bg-muted"
       >
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${Math.min(100, pctShown)}%` }} />
+        <div className={`h-full rounded-[3px] ${tone}`} style={{ width: `${Math.min(100, pctShown)}%` }} />
       </div>
       {usage.overWarning && (
         <p className={`text-[11px] ${usage.fraction >= 1 ? 'text-destructive' : 'text-amber-600 dark:text-amber-500'}`}>

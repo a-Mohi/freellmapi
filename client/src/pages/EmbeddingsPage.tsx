@@ -134,7 +134,7 @@ function SortableProviderRow({
           <span className="text-sm font-medium">{p.platform}</span>
           <span className="truncate font-mono text-[11px] text-muted-foreground">{p.modelId}</span>
           {p.keyCount === 0 && (
-            <span className="text-[10px] rounded-full px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
+            <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
               {t('models.noKey')}
             </span>
           )}
@@ -144,7 +144,7 @@ function SortableProviderRow({
               the same endpoint disagree. */}
           {p.inputType && (
             <span
-              className="text-[10px] rounded-full px-1.5 py-0.5 bg-muted text-muted-foreground font-mono"
+              className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground font-mono"
               title={t('embeddings.inputTypeTitle')}
             >
               {p.inputType}
@@ -337,7 +337,7 @@ export default function EmbeddingsPage() {
                 <div className="flex items-baseline justify-between gap-4 mb-3 flex-wrap">
                   <div className="flex items-baseline gap-2.5 min-w-0">
                     <Link to={`/models/embeddings/${encodeURIComponent(f.family)}`} className="text-sm font-medium font-mono truncate hover:underline">{f.family}</Link>
-                    <span className="text-[10px] rounded-full px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
+                    <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
                       {f.dimensions}d
                     </span>
                     {f.maxInputTokens && (
@@ -346,7 +346,7 @@ export default function EmbeddingsPage() {
                       </span>
                     )}
                     {f.family === defaultFamily ? (
-                      <span className="text-[10px] rounded-full px-1.5 py-0.5 bg-foreground text-background font-medium">
+                      <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-foreground text-background font-medium">
                         {t('embeddings.defaultBadge')}
                       </span>
                     ) : (

@@ -323,7 +323,7 @@ export function SettingsRail({
         >
           <ChevronsLeft className="size-4" />
         </Button>
-        {tweaked && <span className="size-1.5 rounded-full bg-primary/70" />}
+        {tweaked && <span className="size-1.5 rounded-[3px] bg-primary/70" />}
       </div>
 
       <div
@@ -393,7 +393,7 @@ export function SettingsRail({
           <div className="space-y-1.5">
             <label htmlFor="playground-system-prompt" className="flex items-center gap-1.5 text-xs font-medium">
               {t('playground.systemPromptLabel')}
-              {systemPrompt.trim() && <span className="size-1.5 rounded-full bg-primary/70" />}
+              {systemPrompt.trim() && <span className="size-1.5 rounded-[3px] bg-primary/70" />}
             </label>
             <textarea
               id="playground-system-prompt"

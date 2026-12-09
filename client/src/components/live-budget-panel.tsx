@@ -145,13 +145,13 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
     <span
       title={`${r.notes ?? r.metric}${reset}${observed}`}
       className={cn(
-        'inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] tabular-nums',
+        'inline-flex max-w-full items-center truncate rounded-[3px] px-2 py-0.5 text-[11px] tabular-nums',
         low ? 'bg-rose-500/10 text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
       )}
     >
       <span className="truncate">{text}</span>
       {ratio !== null && (
-        <span className="ml-1.5 inline-block h-1 w-10 shrink-0 overflow-hidden rounded-full bg-background/60 align-middle">
+        <span className="ml-1.5 inline-block h-1 w-10 shrink-0 overflow-hidden rounded-[3px] bg-background/60 align-middle">
           <span className="block h-full bg-current" style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
         </span>
       )}
@@ -175,10 +175,10 @@ function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
       title={`${kind.toUpperCase()}: ${fmtWindow(kind, w.used)} used${w.limit != null ? ` of ${fmtWindow(kind, w.limit)}` : ''}`}
     >
       <span className="w-7 shrink-0 text-[10px] font-medium tracking-wide text-muted-foreground">{kind.toUpperCase()}</span>
-      <span className="h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-muted">
+      <span className="h-1.5 w-8 shrink-0 overflow-hidden rounded-[3px] bg-muted">
         {ratio !== null && (
           <span
-            className={cn('block h-full rounded-full', pressureColor(ratio))}
+            className={cn('block h-full rounded-[3px]', pressureColor(ratio))}
             style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }}
           />
         )}
@@ -198,7 +198,7 @@ function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
       className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/40 py-1.5 last:border-b-0', !m.enabled && 'opacity-45')}
       title={m.enabled ? undefined : 'Switched off in the chain'}
     >
-      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+      <span className="size-2 shrink-0 rounded-[3px]" style={{ backgroundColor: color }} aria-hidden />
       <span className="min-w-0 flex-1 truncate text-xs" title={m.displayName}>{m.displayName}</span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
@@ -262,7 +262,7 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
           <span
             title={t('models.liveBudgetPoolTitle')}
             className={cn(
-              'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] tabular-nums',
+              'inline-flex items-center rounded-[3px] px-2 py-0.5 text-[11px] tabular-nums',
               p.poolUsage.exhausted ? 'bg-rose-500/10 font-medium text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
             )}
           >
@@ -383,7 +383,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           <h2 className="text-sm font-medium">{t('models.liveBudget')}</h2>
           {updatedAt !== undefined && (
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Usage is refreshed every 30s from recorded requests">
-              <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" aria-hidden />
+              <span className="size-1.5 rounded-[3px] bg-emerald-500 animate-pulse" aria-hidden />
               live · {agoLabel(updatedAt)}
             </span>
           )}
@@ -414,7 +414,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
       </div>
 
       {segments.rows.length > 0 && (
-        <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border/40">
+        <div className="mt-3 flex h-3 overflow-hidden rounded-[3px] bg-muted ring-1 ring-inset ring-border/40">
           {segments.rows.map(r => (
             <div
               key={r.key}

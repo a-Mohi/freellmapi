@@ -54,7 +54,7 @@ export function WrappedButton({ onClick }: { onClick: () => void }) {
     >
       <Sparkles className="size-4 text-[#d4ff3a]" />
       <span>{t('analytics.wrapped.button')}</span>
-      <span className="ml-0.5 rounded-full bg-[#d4ff3a] px-1.5 py-px font-mono text-[10px] font-semibold tracking-wide text-[#0c1710]">
+      <span className="ml-0.5 rounded-[3px] bg-[#d4ff3a] px-1.5 py-px font-mono text-[10px] font-semibold tracking-wide text-[#0c1710]">
         {t('analytics.wrapped.new')}
       </span>
     </button>

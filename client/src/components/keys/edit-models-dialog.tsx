@@ -167,12 +167,12 @@ export function EditModelsDialog({
                     {model.displayName}
                   </span>
                   {model.sizeLabel && (
-                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    <span className="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
                       {model.sizeLabel}
                     </span>
                   )}
                   {model.contextWindow !== null && model.contextWindow > 0 && (
-                    <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+                    <span className="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
                       {t('models.ctxBadge', { size: formatContext(model.contextWindow) })}
                     </span>
                   )}

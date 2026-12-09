@@ -51,13 +51,13 @@ export function NewBuildPrompt() {
   return (
     <div
       role="status"
-      className="fixed top-16 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border bg-card py-1.5 ps-4 pe-1.5 text-sm shadow-lg ring-1 ring-foreground/10"
+      className="fixed top-16 left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-[3px] border bg-card py-1.5 ps-4 pe-1.5 text-sm shadow-lg ring-1 ring-foreground/10"
     >
       <span className="truncate">{t('update.newBuild')}</span>
       <button
         type="button"
         onClick={() => window.location.reload()}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] bg-primary px-3 py-1 text-xs font-medium text-primary-foreground outline-none transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <RotateCw className="size-3.5" aria-hidden />
         {t('update.reload')}

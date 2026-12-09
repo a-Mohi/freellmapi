@@ -553,19 +553,19 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                     <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                       {healthyCount > 0 && (
                         <span className="inline-flex items-center gap-1">
-                          <span className="size-1.5 rounded-full bg-emerald-500" />
+                          <span className="size-1.5 rounded-[3px] bg-emerald-500" />
                           {t('keys.summaryHealthy', { count: healthyCount })}
                         </span>
                       )}
                       {pausedCount > 0 && (
                         <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
-                          <span className="size-1.5 rounded-full bg-amber-500" />
+                          <span className="size-1.5 rounded-[3px] bg-amber-500" />
                           {t('pausedKeys.groupPaused', { count: pausedCount })}
                         </span>
                       )}
                       {issueCount > 0 && (
                         <span className="inline-flex items-center gap-1">
-                          <span className="size-1.5 rounded-full bg-rose-500" />
+                          <span className="size-1.5 rounded-[3px] bg-rose-500" />
                           {t(issueCount === 1 ? 'keys.summaryIssueOne' : 'keys.summaryIssueOther', { count: issueCount })}
                         </span>
                       )}
@@ -746,7 +746,7 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                               disabled={setKeyEnabled.isPending && setKeyEnabled.variables?.id === k.id}
                               aria-label={t('keys.enable')}
                             />
-                            <span className={`size-1.5 rounded-full flex-shrink-0 ${pausedUntilMs !== null ? 'bg-amber-500' : (statusDot[status] ?? statusDot.unknown)}`} />
+                            <span className={`size-1.5 rounded-[3px] flex-shrink-0 ${pausedUntilMs !== null ? 'bg-amber-500' : (statusDot[status] ?? statusDot.unknown)}`} />
                             {hasCustomModels && (
                               <Button
                                 type="button"
@@ -777,7 +777,7 @@ export function ProviderList({ onAddKey }: { onAddKey: (platform?: Platform) => 
                             )}
                             {pausedUntilMs !== null ? (
                               <span
-                                className={`inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-400/15 dark:text-amber-300 ${k.enabled ? '' : 'opacity-50'}`}
+                                className={`inline-flex items-center rounded-[3px] bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium tabular-nums text-amber-800 dark:bg-amber-400/15 dark:text-amber-300 ${k.enabled ? '' : 'opacity-50'}`}
                                 data-testid="key-paused-badge"
                               >
                                 {pausedUntilLabel

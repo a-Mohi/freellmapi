@@ -39,7 +39,7 @@ function InfoHint({ text }: { text: string }) {
         type="button"
         aria-label={text}
         onClick={event => event.preventDefault()}
-        className="inline-flex rounded-full text-muted-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex rounded-[3px] text-muted-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Info className="size-3.5" />
       </button>

@@ -94,7 +94,7 @@ export function LiquidComposer({
               web search switch (which the settings rail also carries). */}
           <DropdownMenu>
             <DropdownMenuTrigger
-              className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} relative shrink-0 rounded-full text-muted-foreground hover:text-foreground data-popup-open:text-foreground ${grown ? 'mb-0.5' : ''}`}
+              className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} relative shrink-0 rounded-[3px] text-muted-foreground hover:text-foreground data-popup-open:text-foreground ${grown ? 'mb-0.5' : ''}`}
               disabled={loading}
               aria-label={webSearch?.enabled ? `${labels.add} · ${webSearch.label}` : labels.add}
               title={webSearch?.enabled ? `${labels.add} · ${webSearch.label}` : labels.add}
@@ -103,7 +103,7 @@ export function LiquidComposer({
               {webSearch?.enabled && (
                 <span
                   data-testid="web-search-indicator"
-                  className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-full bg-sky-500"
+                  className="pointer-events-none absolute top-1.5 right-1.5 size-1.5 rounded-[3px] bg-sky-500"
                 />
               )}
             </DropdownMenuTrigger>
@@ -193,7 +193,7 @@ export function LiquidComposer({
           aria-label={loading ? labels.sending : labels.send}
           title={loading ? labels.sending : labels.send}
           data-show={hasContent}
-          className="flex size-10 items-center justify-center rounded-full text-foreground outline-none transition-opacity duration-150 ease-out hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default data-[show=false]:pointer-events-none data-[show=false]:opacity-0"
+          className="flex size-10 items-center justify-center rounded-[3px] text-foreground outline-none transition-opacity duration-150 ease-out hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-default data-[show=false]:pointer-events-none data-[show=false]:opacity-0"
         >
           <ArrowUp className={`size-4 ${loading ? 'opacity-40' : ''}`} />
         </button>

@@ -23,10 +23,10 @@ function TableSkeleton({ rows = 6 }: { rows?: number }) {
       </div>
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center gap-3 border-b px-4 py-3.5 last:border-0">
-          <Skeleton className="size-4 rounded-full" />
+          <Skeleton className="size-4 rounded-[3px]" />
           <Skeleton className="h-3 w-full max-w-56" />
           <Skeleton className="hidden h-3 w-16 sm:block" />
-          <Skeleton className="ml-auto h-4 w-8 rounded-full" />
+          <Skeleton className="ml-auto h-4 w-8 rounded-[3px]" />
         </div>
       ))}
     </div>

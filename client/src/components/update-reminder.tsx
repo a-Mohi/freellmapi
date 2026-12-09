@@ -188,7 +188,7 @@ export function UpdateReminder() {
     <button
       type="button"
       onClick={() => openUpdates()}
-      className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border bg-card px-4 py-2 text-sm shadow-lg ring-1 ring-foreground/10 outline-none transition-all duration-150 hover:scale-[1.02] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:left-6"
+      className="fixed bottom-6 left-4 z-[60] flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[3px] border bg-card px-4 py-2 text-sm shadow-lg ring-1 ring-foreground/10 outline-none transition-all duration-150 hover:scale-[1.02] hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:left-6"
     >
       <CircleArrowUp className="size-4 shrink-0 text-primary" aria-hidden />
       {/* Only the label may shorten: the version is the point of the pill.
@@ -210,7 +210,7 @@ export function UpdateReminder() {
             dismiss(release.tagName)
           }
         }}
-        className="ml-1 inline-flex shrink-0 rounded-full text-muted-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="ml-1 inline-flex shrink-0 rounded-[3px] text-muted-foreground/70 outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <X className="size-3.5" aria-hidden />
       </span>

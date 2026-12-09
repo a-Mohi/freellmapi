@@ -203,8 +203,8 @@ function UpdatesContent() {
         case 'downloading':
           return (
             <Status icon="busy" title={t('settings.downloadingUpdate', { percent: state.percent })}>
-              <div className="mt-3 h-1 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={state.percent} aria-valuemin={0} aria-valuemax={100}>
-                <div className="h-full rounded-full bg-foreground/70 transition-[width]" style={{ width: `${state.percent}%` }} />
+              <div className="mt-3 h-1 w-full overflow-hidden rounded-[3px] bg-muted" role="progressbar" aria-valuenow={state.percent} aria-valuemin={0} aria-valuemax={100}>
+                <div className="h-full rounded-[3px] bg-foreground/70 transition-[width]" style={{ width: `${state.percent}%` }} />
               </div>
             </Status>
           )
