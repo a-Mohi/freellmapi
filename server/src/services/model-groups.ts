@@ -151,13 +151,15 @@ export function normalizeGroupKey(displayName: string): string {
   return base;
 }
 
-// A grouping key from the raw model_id, which is far more reliable than display
-// names for "same model, different provider": the same model served by Cloudflare
-// and Groq is `@cf/qwen/qwen3.8-27b` vs `qwen/qwen3.8-27b`, and kilo/openrouter
-// both use `nvidia/nemotron-3.5-lightning:free`. Strip the vendor-scoping so those
-// collapse: drop a leading `@cf/`, any `<org>/` prefix, a trailing `:free`, and
-// normalise separators/version dots. This is tried FIRST; the display name is the
-// fallback when two ids genuinely differ (different naming per provider).
+// A canonical key from the raw model_id, used ONLY to union groups whose
+// display names diverge despite being the same served model (see groupRows).
+// Strip vendor scoping so `@cf/qwen/qwen3.8-27b` and `qwen/qwen3.8-27b` collapse,
+// and kilo/openrouter's `nvidia/nemotron-3.5-lightning:free` lands with a custom
+// endpoint's `nvidia/nemotron-3.5-lightning-30b-a3b`: drop a leading `@cf/`, up
+// to two `<org>/` prefixes, a trailing `:free`, and a trailing MoE
+// total+active pair (`-120b-a12b`, `-550b-a55b`) — providers disagree on whether
+// they spell that suffix at all, while a lone trailing size (`-27b`) is kept so
+// distinct sizes never merge.
 export function normalizeModelIdKey(modelId: string): string {
   return (modelId ?? '')
     .trim()
@@ -168,6 +170,7 @@ export function normalizeModelIdKey(modelId: string): string {
     .replace(/:free$/, '')
     .replace(/[\s_]+/g, '-')
     .replace(/-+/g, '-')
+    .replace(/-\d+(?:\.\d+)?b-a\d+(?:\.\d+)?b$/, '')
     .trim();
 }
 
@@ -196,8 +199,10 @@ export function qualifiedMemberId(row: GroupableRow): string | null {
   return qualifiedModelMemberId(row.platform, row.model_id, row.endpoint_scope);
 }
 
-/** The grouping token plus whether an operator override chose it. */
-function tokenSourceForRow(row: GroupableRow, ov: UnifyOverrides): { token: string; userDefined: boolean } {
+/** The grouping token plus whether an operator override chose it. `split`
+ *  marks an explicit split override, which the model-id union pass must never
+ *  undo. */
+function tokenSourceForRow(row: GroupableRow, ov: UnifyOverrides): { token: string; userDefined: boolean; split?: boolean } {
   const mid = memberId(row);
   // A qualified id names ONE relay's copy, so an override written against it
   // must only move that copy. Plain member ids keep matching as before, which is
@@ -208,8 +213,8 @@ function tokenSourceForRow(row: GroupableRow, ov: UnifyOverrides): { token: stri
   const split = ov.splits.find(s => names(s.member));
   if (split) {
     return split.groupKey
-      ? { token: normalizeGroupKey(split.groupKey), userDefined: true }
-      : { token: `__split__:${split.member}`, userDefined: true };
+      ? { token: normalizeGroupKey(split.groupKey), userDefined: true, split: true }
+      : { token: `__split__:${split.member}`, userDefined: true, split: true };
   }
 
   const base = normalizeGroupKey(row.display_name);
@@ -238,32 +243,91 @@ function assignCanonicalIds(groups: ModelGroup[]): void {
  * tests; defaults to the persisted overrides.
  */
 export function groupRows(rows: GroupableRow[], ov: UnifyOverrides): ModelGroup[] {
-  const map = new Map<string, ModelGroup>();
+  // Pass 1: group by display-name token (or an operator override), exactly as
+  // before. Display grouping is the primary identity — it is what every
+  // existing override and canonical slug was built on.
+  const indexByKey = new Map<string, number>();
+  const initial: ModelGroup[] = [];
+  const groupSplit: boolean[] = [];
   for (const row of rows) {
-    const { token: key, userDefined } = tokenSourceForRow(row, ov);
-    let g = map.get(key);
-    if (!g) {
-      g = {
+    const { token: key, userDefined, split } = tokenSourceForRow(row, ov);
+    let gi = indexByKey.get(key);
+    if (gi === undefined) {
+      gi = initial.length;
+      indexByKey.set(key, gi);
+      initial.push({
         groupKey: key, canonicalId: '', groupLabel: stripProviderSuffix(row.display_name),
         members: [], userDefined: false,
-      };
-      map.set(key, g);
+      });
+      groupSplit.push(false);
     }
-    g.members.push(row);
-    g.userDefined ||= userDefined;
+    initial[gi]!.members.push(row);
+    initial[gi]!.userDefined ||= userDefined;
+    if (split) groupSplit[gi] = true;
   }
+
+  // Pass 2: union display groups that are the same served Nemotron model. The
+  // providers spell Nemotron MoE sizes inconsistently — a custom endpoint says
+  // `nvidia/nemotron-3.5-super-vl-120b-a12b` while Kilo/OpenRouter say
+  // `nvidia/nemotron-3.5-super-vl:free` under the display name "Nemotron 3.5
+  // Super VL" — so display tokens alone leave them apart. normalizeModelIdKey
+  // collapses the org prefix, `:free`, and the trailing total+active pair; when
+  // two groups land on the same canonical id they are one logical model.
+  // Scoped to Nemotron deliberately: a general id-union would rewrite the
+  // slug-collision behaviour the resolver tests pin down. Explicit splits are
+  // never unioned away.
+  const parent = initial.map((_, i) => i);
+  const find = (x: number): number => {
+    let r = x;
+    while (parent[r] !== r) r = parent[r]!;
+    let c = x;
+    while (parent[c] !== r) { const n = parent[c]!; parent[c] = r; c = n; }
+    return r;
+  };
+  const union = (a: number, b: number) => {
+    const ra = find(a), rb = find(b);
+    if (ra !== rb) parent[Math.max(ra, rb)] = Math.min(ra, rb);
+  };
+  const firstByCanonical = new Map<string, number>();
+  initial.forEach((g, gi) => {
+    if (groupSplit[gi]) return;
+    for (const m of g.members) {
+      const key = normalizeModelIdKey(m.model_id);
+      if (!key.startsWith('nemotron-')) continue;
+      const prev = firstByCanonical.get(key);
+      if (prev === undefined) firstByCanonical.set(key, gi);
+      else if (prev !== gi && !groupSplit[prev]) union(prev, gi);
+    }
+  });
+
+  // Merge unioned groups. The merged groupKey is the representative member's
+  // original token (below), so downstream slug assignment stays deterministic.
+  const tokenByMember = new Map(initial.flatMap(g => g.members.map(m => [m.model_db_id, g.groupKey] as const)));
+  const mergedByRoot = new Map<number, ModelGroup>();
+  initial.forEach((g, gi) => {
+    const root = find(gi);
+    let mg = mergedByRoot.get(root);
+    if (!mg) {
+      mg = { groupKey: g.groupKey, canonicalId: '', groupLabel: g.groupLabel, members: [], userDefined: false };
+      mergedByRoot.set(root, mg);
+    }
+    mg.members.push(...g.members);
+    mg.userDefined ||= g.userDefined;
+  });
+  const groups = [...mergedByRoot.values()];
 
   // Representative label = the best (lowest intelligence_rank) member, tiebroken
   // by shortest stripped name then model_db_id, so the label is deterministic.
-  for (const g of map.values()) {
+  for (const g of groups) {
     const rep = [...g.members].sort((a, b) =>
       (a.intelligence_rank ?? Number.MAX_SAFE_INTEGER) - (b.intelligence_rank ?? Number.MAX_SAFE_INTEGER)
       || stripProviderSuffix(a.display_name).length - stripProviderSuffix(b.display_name).length
       || a.model_db_id - b.model_db_id)[0];
     g.groupLabel = stripProviderSuffix(rep.display_name);
+    const repToken = tokenByMember.get(rep.model_db_id);
+    if (repToken) g.groupKey = repToken;
   }
 
-  const groups = [...map.values()];
   assignCanonicalIds(groups);
   return groups;
 }

@@ -363,6 +363,22 @@ const KIND_METADATA_VALUES: ReadonlyArray<readonly [DiscoveredModelKind, RegExp]
   ['image', /(text-?to-?image|image-?generation|diffusion|^images?$)/],
 ];
 
+/** The human display name to use when discovery/auto-add supplied none: the
+ *  model id with its vendor/org prefix dropped (`nvidia/nemotron-...` →
+ *  `nemotron-...`, `minimaxai/minimax-...` → `minimax-...`). The routing
+ *  model_id itself is never altered. A remainder that is just a route word
+ *  ("free") keeps the full id, since that is the only meaningful name. */
+export function shortModelDisplayName(modelId: string): string {
+  let s = (modelId ?? '').trim().replace(/^@cf\//i, '');
+  for (let i = 0; i < 2; i++) {
+    const idx = s.indexOf('/');
+    if (idx <= 0 || idx === s.length - 1) break;
+    s = s.slice(idx + 1);
+  }
+  if (!s || /^free$/i.test(s) || /^auto\/free$/i.test(s)) return modelId;
+  return s;
+}
+
 /** Explicit parameter count encoded in an id ("...-27B", "bolt-e4b"), in
  *  billions, or null when the id does not say. The largest such number wins, so
  *  "550B-A55B" reads as the 550B total, not the 55B active slice. */

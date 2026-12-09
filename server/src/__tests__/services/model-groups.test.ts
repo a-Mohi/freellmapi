@@ -113,6 +113,25 @@ describe('groupRows', () => {
     expect(groups[0].members.map(m => m.model_db_id).sort()).toEqual([1, 2, 3]);
   });
 
+  it('joins the same Nemotron model across providers despite MoE suffix spelling', () => {
+    const rows = [
+      row(1, 'custom', 'nvidia/nemotron-3.5-super-vl-120b-a12b', 'nvidia/nemotron-3.5-super-vl-120b-a12b'),
+      row(2, 'kilo', 'nvidia/nemotron-3.5-super-vl:free', 'Nemotron 3.5 Super VL (Free)'),
+      row(3, 'custom', 'nvidia/nemotron-3.5-lightning-30b-a3b', 'nvidia/nemotron-3.5-lightning-30b-a3b'),
+      row(4, 'openrouter', 'nvidia/nemotron-3.5-lightning:free', 'Nemotron 3.5 Lightning (free)'),
+      row(5, 'custom', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning'),
+      row(6, 'kilo', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'Nemotron 3 Nano Omni Reasoning (Kilo)'),
+      row(7, 'kilo', 'nvidia/nemotron-3-ultra-550b-a55b:free', 'Nemotron 3 Ultra 550B (Kilo)'),
+    ];
+    const groups = groupRows(rows, NO_OVERRIDES);
+    expect(groups).toHaveLength(4);
+    const byMember = (id: number) => groups.find(g => g.members.some(m => m.model_db_id === id))!;
+    expect(byMember(1).members.map(m => m.model_db_id).sort()).toEqual([1, 2]);
+    expect(byMember(3).members.map(m => m.model_db_id).sort()).toEqual([3, 4]);
+    expect(byMember(5).members.map(m => m.model_db_id).sort()).toEqual([5, 6]);
+    expect(byMember(7).members.map(m => m.model_db_id)).toEqual([7]);
+  });
+
   it('keeps models that differ by a meaningful char apart (Command R vs Command R+)', () => {
     const rows = [
       row(1, 'cohere', 'command-r-08-2024', 'Command R'),

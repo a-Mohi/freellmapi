@@ -4,6 +4,7 @@ import { customModelSeed } from './custom-model-seed.js';
 import { ensureModelInProfiles } from './profile-models.js';
 import { clearCustomModelTombstone } from './custom-model-tombstone.js';
 import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
+import { shortModelDisplayName } from './model-discovery.js';
 
 // ── Shared custom-model registration ─────────────────────────────────────────
 //
@@ -58,9 +59,10 @@ export interface RegisterCustomModelsResult {
  * Capability flags: an unset flag binds NULL so COALESCE picks the insert
  * default (tools 1, vision 0) on a new row and preserves the existing value
  * on re-registration (#470). An omitted display name binds NULL the same way
- * — it falls back to the model id on a new row and leaves a name already on
- * the row alone, so the bulk re-registration behind "Fetch models" (which
- * posts bare ids) can't wipe names the operator set.
+ * — on a new row it falls back to the id with its vendor prefix dropped
+ * (`nvidia/nemotron-...` → `nemotron-...`), and on re-registration it leaves
+ * a name already on the row alone, so bulk "Fetch models" submits (which post
+ * bare ids) can't wipe names the operator set.
  */
 export function registerCustomModels(
   db: Db,
@@ -109,6 +111,7 @@ export function registerCustomChatModels(
     ).get(modelId, endpointScope) as { key_id: number | null } | undefined;
     const created = bound === undefined;
     const bindKeyId = bound?.key_id != null && endpointKeyIds.has(bound.key_id) ? bound.key_id : keyId;
+    const derivedDisplayName = shortModelDisplayName(modelId);
     const toolsParam = supportsTools === undefined ? null : (supportsTools ? 1 : 0);
     const visionParam = supportsVision === undefined ? null : (supportsVision ? 1 : 0);
     const budgetParam = monthlyTokenBudget?.trim() ? monthlyTokenBudget.trim() : null;
@@ -122,7 +125,7 @@ export function registerCustomChatModels(
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, key_id,
          supports_tools, supports_vision, source, endpoint_scope)
-      VALUES ('custom', @modelId, COALESCE(@displayName, @modelId), @intelligenceRank, @speedRank, @sizeLabel,
+      VALUES ('custom', @modelId, COALESCE(@displayName, @derivedDisplayName), @intelligenceRank, @speedRank, @sizeLabel,
          NULL, NULL, NULL, @tpdLimit, COALESCE(@monthlyTokenBudget, ''), @contextWindow, 1, @keyId,
          COALESCE(@tools, 1), COALESCE(@vision, 0), 'user', @endpointScope)
       ON CONFLICT(platform, model_id, endpoint_scope)
@@ -136,7 +139,7 @@ export function registerCustomChatModels(
         supports_tools = COALESCE(@tools, supports_tools),
         supports_vision = COALESCE(@vision, supports_vision)
     `).run({
-      modelId, displayName, keyId: bindKeyId, tools: toolsParam, vision: visionParam,
+      modelId, displayName, derivedDisplayName, keyId: bindKeyId, tools: toolsParam, vision: visionParam,
       monthlyTokenBudget: budgetParam, tpdLimit: tpdParam, contextWindow: contextParam,
       intelligenceRank: seed.intelligenceRank, speedRank: seed.speedRank, sizeLabel: seed.sizeLabel,
       endpointScope,

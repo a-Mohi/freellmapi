@@ -8,7 +8,7 @@ import { OpenAICompatProvider } from '../providers/openai-compat.js';
 import { decrypt } from '../lib/crypto.js';
 import { decryptProxyUrl } from '../lib/key-proxy.js';
 import { withKeyProxy } from '../lib/proxy.js';
-import { discoverProviderModels, type DiscoveredModel } from './model-discovery.js';
+import { discoverProviderModels, shortModelDisplayName, type DiscoveredModel } from './model-discovery.js';
 import { appliedCatalogPlatforms, DISCOVERED_MODEL_SOURCE } from './catalog-sync.js';
 import { clearCatalogModelTombstone, isCatalogModelTombstoned } from './model-state.js';
 import { customModelSeed } from './custom-model-seed.js';
@@ -183,7 +183,7 @@ export function registerDiscoveredModels(
         (platform, model_id, display_name, intelligence_rank, speed_rank, size_label,
          rpm_limit, rpd_limit, tpm_limit, tpd_limit, monthly_token_budget, context_window, enabled, key_id,
          supports_tools, supports_vision, source, endpoint_scope)
-      VALUES (@platform, @modelId, @modelId, @intelligenceRank, @speedRank, @sizeLabel,
+      VALUES (@platform, @modelId, @displayName, @intelligenceRank, @speedRank, @sizeLabel,
          NULL, NULL, NULL, NULL, '', @contextWindow, 1, NULL,
          1, @vision, @source, '')
       ON CONFLICT(platform, model_id, endpoint_scope) DO NOTHING
@@ -208,6 +208,7 @@ export function registerDiscoveredModels(
       insert.run({
         platform,
         modelId: entry.modelId,
+        displayName: shortModelDisplayName(entry.modelId),
         intelligenceRank: seed.intelligenceRank,
         speedRank: seed.speedRank,
         sizeLabel: seed.sizeLabel,
