@@ -15,8 +15,7 @@
     "switchToEnglish": "Átállás angolra",
     "modelsMenu": "Böngészés modelltípusok",
     "agents": "Ügynökök",
-    "logs": "Napló",
-    "analyticsMenu": "Elemzési oldalak"
+    "logs": "Napló"
   },
   "auth": {
     "createYourAccount": "Hozza létre a fiókot",

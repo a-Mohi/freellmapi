@@ -15,8 +15,7 @@
     "switchToEnglish": "Perėjimas prie anglų kalbos",
     "modelsMenu": "Naršyti modelių tipus",
     "agents": "Agentai",
-    "logs": "Žurnalas",
-    "analyticsMenu": "Analizės puslapiai"
+    "logs": "Žurnalas"
   },
   "auth": {
     "createYourAccount": "Sukurkite savo paskyrą",

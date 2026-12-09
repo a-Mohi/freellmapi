@@ -15,8 +15,7 @@
     "switchToEnglish": "เปลี่ยนเป็นภาษาอังกฤษ",
     "modelsMenu": "เรียกดูประเภทโมเดล",
     "agents": "เอเจนต์",
-    "logs": "บันทึก",
-    "analyticsMenu": "หน้าการวิเคราะห์"
+    "logs": "บันทึก"
   },
   "auth": {
     "createYourAccount": "สร้างบัญชีของคุณ",

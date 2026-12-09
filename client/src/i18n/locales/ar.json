@@ -15,8 +15,7 @@
     "switchToEnglish": "التبديل إلى اللغة الإنجليزية",
     "modelsMenu": "تصفح أنواع النماذج",
     "agents": "الوكلاء",
-    "logs": "السجلات",
-    "analyticsMenu": "صفحات التحليلات"
+    "logs": "السجلات"
   },
   "auth": {
     "createYourAccount": "أنشئ حسابك",

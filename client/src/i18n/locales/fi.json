@@ -15,8 +15,7 @@
     "switchToEnglish": "Siirtyminen englanniksi",
     "modelsMenu": "Selaa mallityyppejä",
     "agents": "Agentit",
-    "logs": "Lokit",
-    "analyticsMenu": "Analytiikkasivut"
+    "logs": "Lokit"
   },
   "auth": {
     "createYourAccount": "Luo tilisi",

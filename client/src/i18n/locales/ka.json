@@ -15,8 +15,7 @@
     "switchToEnglish": "ინგლისურზე გადართვა",
     "modelsMenu": "მოდელის ტიპების დათვალიერება",
     "agents": "აგენტები",
-    "logs": "ჟურნალი",
-    "analyticsMenu": "ანალიტიკის გვერდები"
+    "logs": "ჟურნალი"
   },
   "auth": {
     "createYourAccount": "შექმენით თქვენი ანგარიში",

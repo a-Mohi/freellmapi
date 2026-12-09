@@ -15,8 +15,7 @@
     "switchToChinese": "Switch to Chinese",
     "switchToEnglish": "Switch to English",
     "modelsMenu": "Browse model types",
-    "logs": "Logs",
-    "analyticsMenu": "Analytics pages"
+    "logs": "Logs"
   },
   "auth": {
     "createYourAccount": "Create your account",

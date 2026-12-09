@@ -72,11 +72,12 @@ const queryClient = new QueryClient({
 })
 
 const navItems = [
-  { to: '/models', labelKey: 'nav.models' },
   { to: '/playground', labelKey: 'nav.playground' },
   { to: '/keys', labelKey: 'nav.keys' },
+  { to: '/models', labelKey: 'nav.models' },
   { to: '/agents', labelKey: 'nav.agents' },
   { to: '/analytics', labelKey: 'nav.analytics' },
+  { to: '/logs', labelKey: 'nav.logs' },
 ]
 
 // The modality pages behind "Models"; surfaced in the nav dropdown and
@@ -93,13 +94,6 @@ const modelItems = [
   { to: '/models/fusion', labelKey: 'models.fusionTab' },
 ]
 
-// The pages that hang off "Analytics". Logs is reachable only from here — it is
-// deliberately kept out of navItems so the top bar does not grow a seventh entry.
-const analyticsItems = [
-  { to: '/analytics', labelKey: 'nav.analytics' },
-  { to: '/logs', labelKey: 'nav.logs' },
-]
-
 // Nav entries rendered as a split control: the label still navigates, and a
 // chevron (desktop) / submenu (mobile) reveals the pages behind it. Keyed by the
 // nav entry's `to` so both branches below stay one lookup, not two hardcoded
@@ -112,11 +106,6 @@ const navMenus: Record<
     ariaKey: 'nav.modelsMenu',
     items: modelItems,
     isActive: (pathname) => pathname.startsWith('/models'),
-  },
-  '/analytics': {
-    ariaKey: 'nav.analyticsMenu',
-    items: analyticsItems,
-    isActive: (pathname) => pathname.startsWith('/analytics') || pathname.startsWith('/logs'),
   },
 }
 

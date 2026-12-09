@@ -15,8 +15,7 @@
     "switchToEnglish": "Passer à l'anglais",
     "modelsMenu": "Parcourir les types de modèles",
     "agents": "Agents",
-    "logs": "Journaux",
-    "analyticsMenu": "Pages d'analytique"
+    "logs": "Journaux"
   },
   "auth": {
     "createYourAccount": "Créez votre compte",

@@ -15,8 +15,7 @@
     "switchToEnglish": "영어로 전환",
     "modelsMenu": "모델 유형 찾아보기",
     "agents": "에이전트",
-    "logs": "로그",
-    "analyticsMenu": "분석 페이지"
+    "logs": "로그"
   },
   "auth": {
     "createYourAccount": "계정 만들기",

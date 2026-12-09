@@ -15,8 +15,7 @@
     "switchToEnglish": "Переключиться на английский",
     "modelsMenu": "Просмотр типов моделей",
     "agents": "Агенты",
-    "logs": "Журнал",
-    "analyticsMenu": "Страницы аналитики"
+    "logs": "Журнал"
   },
   "auth": {
     "createYourAccount": "Создайте свою учетную запись",

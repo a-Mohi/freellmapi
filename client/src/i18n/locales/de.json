@@ -15,8 +15,7 @@
     "switchToEnglish": "Wechseln Sie zu Englisch",
     "modelsMenu": "Durchsuchen Sie Modelltypen",
     "agents": "Agenten",
-    "logs": "Protokoll",
-    "analyticsMenu": "Analytik-Seiten"
+    "logs": "Protokoll"
   },
   "auth": {
     "createYourAccount": "Erstellen Sie Ihr Konto",

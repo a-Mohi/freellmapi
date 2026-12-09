@@ -15,8 +15,7 @@
     "switchToEnglish": "切换到英文",
     "modelsMenu": "浏览模型类型",
     "agents": "智能体",
-    "logs": "日志",
-    "analyticsMenu": "分析页面"
+    "logs": "日志"
   },
   "auth": {
     "createYourAccount": "创建账号",

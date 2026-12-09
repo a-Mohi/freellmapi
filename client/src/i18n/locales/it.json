@@ -15,8 +15,7 @@
     "switchToEnglish": "Passa all'inglese",
     "modelsMenu": "Sfoglia i tipi di modello",
     "agents": "Agenti",
-    "logs": "Log",
-    "analyticsMenu": "Pagine di analisi"
+    "logs": "Log"
   },
   "auth": {
     "createYourAccount": "Crea il tuo account",

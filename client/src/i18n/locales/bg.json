@@ -15,8 +15,7 @@
     "switchToEnglish": "Преход към английски",
     "modelsMenu": "Видове модели за разглеждане",
     "agents": "Агенти",
-    "logs": "Логове",
-    "analyticsMenu": "Страници с аналитика"
+    "logs": "Логове"
   },
   "auth": {
     "createYourAccount": "Създайте свой акаунт",

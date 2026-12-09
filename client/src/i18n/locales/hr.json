@@ -15,8 +15,7 @@
     "switchToEnglish": "Prijelaz na engleski",
     "modelsMenu": "Pregledajte vrste modela",
     "agents": "Agenti",
-    "logs": "Logovi",
-    "analyticsMenu": "Stranice analitike"
+    "logs": "Logovi"
   },
   "auth": {
     "createYourAccount": "Kreirajte svoj račun",

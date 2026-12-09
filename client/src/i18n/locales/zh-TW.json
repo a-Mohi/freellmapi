@@ -15,8 +15,7 @@
     "switchToEnglish": "切換為英文",
     "modelsMenu": "瀏覽模型類型",
     "agents": "代理程式",
-    "logs": "日誌",
-    "analyticsMenu": "分析頁面"
+    "logs": "日誌"
   },
   "auth": {
     "createYourAccount": "建立您的帳號",

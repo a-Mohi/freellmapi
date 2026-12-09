@@ -15,8 +15,7 @@
     "switchToEnglish": "Byta till engelska",
     "modelsMenu": "Bläddra bland modelltyper",
     "agents": "Agenter",
-    "logs": "Loggar",
-    "analyticsMenu": "Analyssidor"
+    "logs": "Loggar"
   },
   "auth": {
     "createYourAccount": "Skapa ditt konto",

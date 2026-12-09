@@ -15,8 +15,7 @@
     "switchToEnglish": "英語に切り替える",
     "modelsMenu": "モデルタイプを参照する",
     "agents": "エージェント",
-    "logs": "ログ",
-    "analyticsMenu": "分析ページ"
+    "logs": "ログ"
   },
   "auth": {
     "createYourAccount": "アカウントを作成する",

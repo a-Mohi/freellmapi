@@ -15,8 +15,7 @@
     "switchToEnglish": "अंग्रेजी पर स्विच करें",
     "modelsMenu": "मॉडल प्रकार ब्राउज़ करें",
     "agents": "एजेंट",
-    "logs": "लॉग",
-    "analyticsMenu": "विश्लेषिकी पेज"
+    "logs": "लॉग"
   },
   "auth": {
     "createYourAccount": "अपना खाता बनाएं",

@@ -15,8 +15,7 @@
     "switchToEnglish": "Bytte til engelsk",
     "modelsMenu": "Bla gjennom modelltyper",
     "agents": "Agenter",
-    "logs": "Logg",
-    "analyticsMenu": "Analysesider"
+    "logs": "Logg"
   },
   "auth": {
     "createYourAccount": "Opprett kontoen din",
