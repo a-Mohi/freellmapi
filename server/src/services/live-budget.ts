@@ -448,7 +448,10 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
       pausedUntil: pausedUntilFor(m),
       monthly: { budget, used, remaining },
       windows: {
-        rpm: { used: w ? Number(w.rpm_used) : 0, limit: m.rpm_limit },
+        // NVIDIA NIM's 40 RPM is display-only here: synthesized into the
+        // window when the row carries no stored limit, so the panel meters
+        // it without the router enforcing it as a per-model bottleneck.
+        rpm: { used: w ? Number(w.rpm_used) : 0, limit: m.rpm_limit ?? (m.endpoint_scope === 'https://integrate.api.nvidia.com/v1' ? 40 : null) },
         rph: { used: w ? Number(w.rph_used) : 0, limit: parseHourlyLimit(m.monthly_token_budget) },
         rpd: { used: w ? Number(w.rpd_used) : 0, limit: m.rpd_limit },
         tpm: { used: w ? Number(w.tpm_used) : 0, limit: m.tpm_limit },

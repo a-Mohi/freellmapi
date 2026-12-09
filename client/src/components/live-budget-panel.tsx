@@ -255,10 +255,10 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
   )
 }
 
-// The live-budget panel: providers first (most pressured at the top), one
-// clean row per model inside its provider with aligned mini-bars for the
-// rate windows that have published limits. No stacked rainbow bar, no chip
-// spam — pressure is the story, everything else is quiet.
+// The live-budget panel: providers with available limits first (most
+// pressured first within the group), then exhausted providers, then unknown
+// limits. One clean row per model inside its provider with aligned
+// mini-bars for the rate windows that have published limits.
 export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   data: LiveBudgetData
   /** Epoch ms of the last successful fetch, for the freshness line. */
@@ -269,14 +269,25 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   const { t } = useI18n()
 
   const providers = useMemo(() => {
+    // Ordering: providers with available (measurable, unexhausted) limits
+    // first — most pressured first within the group — then providers that
+    // hit their limit (pool exhausted or at least half their models paused),
+    // then providers with no measurable limit at all.
     const rows = data.providers.map(p => {
-      const maxPressure = p.models.filter(m => m.enabled).reduce((mx, m) => Math.max(mx, pressureOf(m)), 0)
-      const hasReported = p.reported.some(meaningfulReported)
-      return { p, maxPressure, hasReported }
+      const enabledModels = p.models.filter(m => m.enabled)
+      const maxPressure = enabledModels.reduce((mx, m) => Math.max(mx, pressureOf(m)), 0)
+      const pausedCount = enabledModels.filter(m => m.pausedUntil).length
+      const measurable = !!p.poolUsage
+        || p.reported.some(meaningfulReported)
+        || enabledModels.some(m => WINDOW_ORDER.some(kind => m.windows[kind].limit != null))
+      const exhausted = !!p.poolUsage?.exhausted
+        || (enabledModels.length > 0 && pausedCount / enabledModels.length >= 0.5)
+      const group = exhausted ? 1 : measurable ? 0 : 2
+      return { p, maxPressure, group }
     })
     rows.sort((a, b) =>
-      b.maxPressure - a.maxPressure
-      || Number(b.hasReported) - Number(a.hasReported)
+      a.group - b.group
+      || b.maxPressure - a.maxPressure
       || providerName(a.p).localeCompare(providerName(b.p)))
     return rows.map(r => r.p)
   }, [data])

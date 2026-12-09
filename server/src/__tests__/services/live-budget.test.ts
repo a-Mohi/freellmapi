@@ -233,8 +233,12 @@ describe('getLiveBudget', () => {
     const live = getLiveBudget(now);
     const nv = live.providers.find(p => p.endpointScope === 'https://integrate.api.nvidia.com/v1')!;
     expect(nv.poolUsage).toMatchObject({ used: 1, limit: 40, window: 'minute', exhausted: false });
-    // Display-only: the model itself carries no rpm limit (no routing gate).
-    expect(nv.models[0]!.windows.rpm.limit).toBeNull();
+    // Display-only: the payload synthesizes the 40 RPM window for the bar
+    // and rows, but the stored row carries no rpm limit (no routing gate).
+    expect(nv.models[0]!.windows.rpm.limit).toBe(40);
+    expect(nv.models[0]!.windows.rpm.used).toBe(1);
+    const dbRow = getDb().prepare('SELECT rpm_limit FROM models WHERE id=?').get(nv.models[0]!.modelDbId) as { rpm_limit: number | null };
+    expect(dbRow.rpm_limit).toBeNull();
   });
 
   it('lists chain-disabled models dimmed but out of the totals', () => {

@@ -235,6 +235,34 @@ describe('LiveBudgetPanel', () => {
     expect(container.textContent).toContain('this hour')
   })
 
+  it('orders available providers first, then exhausted, then unknown limits', () => {
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [
+        provider({
+          providerKey: 'unknownprov', platform: 'unknownprov', label: 'unknownprov',
+          models: [model({ modelDbId: 3, displayName: 'Mystery Model', platform: 'unknownprov' })],
+        }),
+        provider({
+          providerKey: 'openrouter', platform: 'openrouter', label: 'openrouter',
+          poolUsage: { used: 50, limit: 50, window: 'day', exhausted: true },
+          models: [model({ modelDbId: 2, displayName: 'Drained Model', platform: 'openrouter', windows: { ...noWindows(), rpd: win(40, 50) } })],
+        }),
+        provider({
+          models: [model({ modelDbId: 1, displayName: 'Calm Model', windows: { ...noWindows(), rpm: win(1, 30) } })],
+        }),
+      ],
+    })
+    const text = container.textContent!
+    const iAvail = text.indexOf('Groq')
+    const iExhausted = text.indexOf('OpenRouter')
+    const iUnknown = text.indexOf('unknownprov')
+    expect(iAvail).toBeGreaterThanOrEqual(0)
+    expect(iAvail).toBeLessThan(iExhausted)
+    expect(iExhausted).toBeLessThan(iUnknown)
+  })
+
   it('hides zero-info reported chips ("0 left" with no limit)', () => {
     render({
       generatedAtMs: Date.now(),
