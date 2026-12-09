@@ -12,6 +12,15 @@ import { Tooltip } from '@/components/tooltip'
 // that this install's catalog has not registered. Nothing here changes routing:
 // it is a heads-up, and adding a model stays the operator's explicit choice
 // (Add model, or the provider's own Fetch models flow).
+//
+// The list is dominated by paid entries: most provider /models endpoints are
+// pass-through catalogues of commercial models. The panel therefore defaults to
+// FREE-ONLY — models the upstream itself marks free (OpenRouter-style zero
+// pricing or a literal "free" note). "Show unknown" also lists models with no
+// price advertised, which Zhipu, apinex and a few others serve; those cannot be
+// confirmed free OR paid, so they stay opt-in.
+
+type PriceFilter = 'free' | 'free-or-unknown'
 
 interface WatchedModel {
   platform: string
@@ -41,13 +50,21 @@ function relative(ts: number): string {
   return `${Math.round(hours / 24)}d ago`
 }
 
+function matchesFilter(m: WatchedModel, filter: PriceFilter): boolean {
+  if (m.isFree === true) return true
+  return filter === 'free-or-unknown' && m.isFree === null
+}
+
 export function DiscoveredModelsPanel() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
+  const [filter, setFilter] = useState<PriceFilter>('free')
 
   const { data, isLoading } = useQuery<WatchPayload>({
     queryKey: ['provider-watch'],
-    queryFn: () => apiFetch('/api/provider-watch'),
+    // Fetch the full set (paid included) so the Free / +unknown tab counts are
+    // accurate; the panel filters for display.
+    queryFn: () => apiFetch('/api/provider-watch?price=all'),
     refetchInterval: 5 * 60 * 1000,
   })
 
@@ -63,22 +80,43 @@ export function DiscoveredModelsPanel() {
     onError: err => toast.error(err instanceof Error ? err.message : 'Check failed'),
   })
 
-  const models = data?.models ?? []
+  const all = data?.models ?? []
+  const shown = all.filter(m => matchesFilter(m, filter))
+  const freeCount = all.filter(m => m.isFree === true).length
+  const unknownCount = all.filter(m => m.isFree === null).length
+
   if (isLoading || !data?.enabled) return null
 
   return (
     <section className="rounded-3xl border bg-card p-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <Radar className="h-4 w-4 text-muted-foreground" />
           <h2 className="text-sm font-medium">Discovered models</h2>
-          <span className="text-xs text-muted-foreground">{models.length}</span>
-          <Tooltip text="Models your provider keys serve that are not in this install's catalog yet. Shown only — nothing is added to routing automatically.">
-            <span className="text-xs text-muted-foreground cursor-help underline decoration-dotted underline-offset-2">what&apos;s this?</span>
+          <span className="text-xs text-muted-foreground">{shown.length}</span>
+          <Tooltip text="Models your provider keys serve that are not in this install's catalog yet. Shown only — nothing is added to routing automatically. Defaults to models the provider marks free; most upstream /models lists are commercial catalogues.">
+            <span className="text-xs text-muted-foreground cursor-help underline decoration-dotted underline-offset-2">what's this?</span>
           </Tooltip>
         </div>
         <div className="flex items-center gap-2">
-          {models.length > 0 && (
+          {/* Price filter: free only (default) vs. include unclassified */}
+          <div className="inline-flex items-center gap-1 rounded-lg border p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setFilter('free')}
+              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              Free {freeCount}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFilter('free-or-unknown')}
+              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free-or-unknown' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+            >
+              + unknown {unknownCount}
+            </button>
+          </div>
+          {shown.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => setOpen(o => !o)}>
               <Eye className="h-3.5 w-3.5 mr-1.5" />
               {open ? 'Hide' : 'View'}
@@ -91,10 +129,13 @@ export function DiscoveredModelsPanel() {
         </div>
       </div>
 
-      {models.length === 0 ? (
+      {shown.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          No unregistered models seen. This pass asks each configured provider&apos;s <code>/models</code> for what it
-          serves; it never touches the paid catalog feed or changes routing.
+          {filter === 'free'
+            ? 'No new free models seen. Most upstream /models lists are paid catalogues; '
+            : 'Nothing unregistered seen. '}
+          this pass asks each configured provider&apos;s <code>/models</code> for what it serves — it never touches the
+          paid catalog feed or changes routing.
         </p>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
@@ -103,7 +144,7 @@ export function DiscoveredModelsPanel() {
         </p>
       )}
 
-      {open && models.length > 0 && (
+      {open && shown.length > 0 && (
         <div className="mt-3 overflow-x-auto rounded-xl border">
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-left text-muted-foreground">
@@ -116,7 +157,7 @@ export function DiscoveredModelsPanel() {
               </tr>
             </thead>
             <tbody>
-              {models.map(m => (
+              {shown.map(m => (
                 <tr key={`${m.platform}:${m.endpointScope}:${m.modelId}`} className="border-t">
                   <td className="px-3 py-2 whitespace-nowrap">{m.platform}</td>
                   <td className="px-3 py-2 font-mono">
@@ -127,7 +168,13 @@ export function DiscoveredModelsPanel() {
                     {m.contextWindow ? `${Math.round(m.contextWindow / 1000)}K` : '—'}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">
-                    {m.isFree ? <span className="text-green-600 dark:text-green-400">free</span> : (m.priceNote ?? '—')}
+                    {m.isFree ? (
+                      <span className="text-green-600 dark:text-green-400">free</span>
+                    ) : m.priceNote ? (
+                      m.priceNote
+                    ) : (
+                      <span className="text-muted-foreground">unknown</span>
+                    )}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap text-muted-foreground">{relative(m.firstSeenAt)}</td>
                 </tr>

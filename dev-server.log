@@ -1,0 +1,17 @@
+
+> @freellmapi/server@0.2.1 dev
+> tsx watch src/index.ts
+
+◇ injected env (0) from ..\.env // tip: ⌘ suppress logs { quiet: true }
+Database initialized at C:\Users\ammar\freellmapi-dev\server\data\freeapi.db
+[crypto] No ENCRYPTION_KEY set — using the auto-generated key at C:\Users\ammar\freellmapi-dev\server\data\.encryption-key (dev only). Set ENCRYPTION_KEY for production.
+ERROR: The system was unable to find the specified registry key or value.
+[proxy] Not configured — outbound requests go direct.
+Server running on http://[::]:3001
+Proxy endpoint: http://[::]:3001/v1/chat/completions
+[Health] Starting health checker (every ~300s ±20%)
+[catalog-sync] re-applied cached monthly v2026.12.09 after boot
+[catalog-sync] polling https://api.freellmapi.co every 12h
+[CooldownProbe] starting cooldown-probe recovery (scan every 60s)
+[catalog-sync] The operation was aborted due to timeout
+[catalog-sync] retrying in 15 min

@@ -18,10 +18,20 @@ export const providerWatchRouter = Router();
 
 providerWatchRouter.get('/', (req: Request, res: Response) => {
   const includeGone = req.query.includeGone === '1' || req.query.includeGone === 'true';
+  // Price filter. `free` (default) keeps only models the upstream marks free;
+  // `free-or-unknown` adds models with no advertised price (Zhipu, apinex and
+  // some others); `all` returns everything, including clearly paid models. The
+  // dashboard needs the full set to show accurate tab counts, so it asks `all`.
+  const priceRaw = String(req.query.price ?? 'free');
+  const price = priceRaw === 'all' || priceRaw === 'free-or-unknown' ? priceRaw : 'free';
+  const models = listWatchedModels(getDb(), { includeGone }).filter(m =>
+    price === 'all' ? true : price === 'free-or-unknown' ? m.isFree !== false : m.isFree === true,
+  );
   res.json({
     enabled: providerModelWatchEnabled(),
     intervalMs: providerModelWatchIntervalMs(),
-    models: listWatchedModels(getDb(), { includeGone }),
+    price,
+    models,
   });
 });
 
