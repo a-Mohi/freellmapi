@@ -58,7 +58,7 @@ function matchesFilter(m: WatchedModel, filter: PriceFilter): boolean {
 export function DiscoveredModelsPanel() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
-  const [filter, setFilter] = useState<PriceFilter>('free')
+  const [filter, setFilter] = useState<PriceFilter>('free-or-unknown')
   const [platformSel, setPlatformSel] = useState('')
 
   const { data, isLoading } = useQuery<WatchPayload>({
@@ -114,21 +114,26 @@ export function DiscoveredModelsPanel() {
               ))}
             </select>
           )}
-          {/* Price filter: free only (default) vs. include unclassified */}
+          {/* Since confirmed-free models auto-add + enable, the useful view is
+              now the UNPRICED/unknown ones: they cannot be auto-added (their cost
+              is unknown), so they need a human look. Free is secondary and
+              usually 0 because it is added automatically. */}
           <div className="inline-flex items-center gap-1 rounded-lg border p-0.5 text-xs">
             <button
               type="button"
-              onClick={() => setFilter('free')}
-              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+              onClick={() => setFilter('free-or-unknown')}
+              title="Models with no advertised price — cannot be auto-added, so they need a manual decision"
+              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free-or-unknown' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              Free {freeCount}
+              Needs review {unknownCount}
             </button>
             <button
               type="button"
-              onClick={() => setFilter('free-or-unknown')}
-              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free-or-unknown' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
+              onClick={() => setFilter('free')}
+              title="Provider-marked free models not yet registered (they are usually auto-added already)"
+              className={`px-2 py-1 rounded-md transition-colors ${filter === 'free' ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground'}`}
             >
-              + unknown {unknownCount}
+              Free {freeCount}
             </button>
           </div>
           {shown.length > 0 && (
@@ -147,15 +152,16 @@ export function DiscoveredModelsPanel() {
       {shown.length === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">
           {filter === 'free'
-            ? 'No new free models seen. Most upstream /models lists are paid catalogues; '
-            : 'Nothing unregistered seen. '}
+            ? 'No pending free models. Provider-marked free models are auto-added and enabled here, so this is usually empty. '
+            : 'Nothing unpriced to review right now. '}
           this pass asks each configured provider&apos;s <code>/models</code> for what it serves — it never touches the
-          paid catalog feed or changes routing.
+          paid catalog feed.
         </p>
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">
-          These models show up upstream but aren&apos;t registered here yet. Add one with <strong>Add model</strong> (or
-          the provider&apos;s Fetch models) if you want it routable.
+          {filter === 'free'
+            ? 'Free models the provider marks that are not registered yet. Add one with Add model (or the provider’s Fetch models).'
+            : 'Unpriced models cannot be auto-added (their cost is unknown). Review and add the ones you trust with Add model.'}
         </p>
       )}
 

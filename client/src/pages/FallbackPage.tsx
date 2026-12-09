@@ -499,9 +499,6 @@ export default function FallbackPage() {
         {/* Monthly token budget — moved to the top */}
         {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} updatedAt={tokenUsageUpdatedAt} onRefresh={() => { void refetchTokenUsage() }} />}
 
-        {/* Upstream models this install hasn't registered yet (notify-only) */}
-        <DiscoveredModelsPanel />
-
         {/* Strategy selector */}
         <section className="rounded-3xl border bg-card p-5">
           <div className="flex items-baseline justify-between mb-3">
@@ -880,6 +877,10 @@ export default function FallbackPage() {
             )}
           </>
         )}
+
+        {/* Upstream models this install hasn't registered yet — kept at the very
+            end: it is a background notice, not part of picking/ordering models. */}
+        <DiscoveredModelsPanel />
       </div>
     </div>
   )
