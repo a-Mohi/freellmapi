@@ -26,7 +26,6 @@ import {
   isGroupDepleted,
   groupMatchesQuery,
   groupMaxContext,
-  groupMinContext,
   type FallbackEntry,
   type ModelGroupRow,
   type RateLimitUsageData,
@@ -49,6 +48,7 @@ import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
 import { FloatingBar } from '@/components/floating-bar'
 import { ModelsTabs } from '@/components/models-tabs'
+import { DualRangeSlider } from '@/components/ui/dual-range-slider'
 import { DiscoveredModelsPanel } from '@/components/discovered-models-panel'
 import { Tooltip } from '@/components/tooltip'
 import { PenaltyInspector } from '@/components/penalty-inspector'
@@ -70,9 +70,9 @@ const STRATEGIES: { key: RoutingStrategy; tKey: string }[] = [
   { key: 'decision', tKey: 'decision' },
 ]
 
-// Context slider stops, in tokens. A slider with meaningful sizes beats four
-// bucket buttons: it filters continuously and shows the threshold you picked.
-// 0 = no minimum. Labels are short (K/M) since they are numbers.
+// Context slider stops, in tokens, shared by the two-thumb window slider. 0 is
+// omitted: the slider indexes into this list, and the "open" end is handled by
+// the caller (low index 0 = any, high index last = no maximum).
 const CTX_STOPS: number[] = [
   0, 8_000, 16_000, 32_000, 64_000, 128_000, 200_000, 256_000, 500_000, 1_000_000,
 ]
@@ -133,11 +133,11 @@ export default function FallbackPage() {
   const filterVision = searchParams.get('vision') === '1'
   const filterTools = searchParams.get('tools') === '1'
   const minContext = Number(searchParams.get('ctx') ?? '0') || 0
+  // Upper bound of the context window; null/0 means "no maximum" (the slider's
+  // rightmost stop). Together with `ctx` these are the two thumbs.
+  const maxContext = Number(searchParams.get('ctxmax') ?? '0') || 0
   const tierFilter = searchParams.get('tier') ?? ''
   const platformFilter = searchParams.get('platform') ?? ''
-  // Context matching mode: 'max' (any provider clears it) vs 'common' (every
-  // provider's context clears it — the guaranteed window).
-  const ctxCommon = searchParams.get('ctxmode') === 'common'
 
   // Update one URL param without disturbing the others; a falsy value drops it.
   const setParam = useCallback((key: string, value: string | null) => {
@@ -151,10 +151,18 @@ export default function FallbackPage() {
   const setSearch = (v: string) => setParam('q', v)
   const setFilterVision = (fn: (v: boolean) => boolean) => setParam('vision', fn(filterVision) ? '1' : null)
   const setFilterTools = (fn: (v: boolean) => boolean) => setParam('tools', fn(filterTools) ? '1' : null)
-  const setMinContext = (v: number) => setParam('ctx', v ? String(v) : null)
   const setTierFilter = (v: string) => setParam('tier', v)
   const setPlatformFilter = (v: string) => setParam('platform', v)
-  const setCtxCommon = (v: boolean) => setParam('ctxmode', v ? 'common' : null)
+  // Two-thumb context window. `low`/`high` are stop values in tokens; a 0 low /
+  // 0 high leaves that end open.
+  const setContextRange = (low: number, high: number) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (low > 0) next.set('ctx', String(low)); else next.delete('ctx')
+      if (high > 0) next.set('ctxmax', String(high)); else next.delete('ctxmax')
+      return next
+    }, { replace: true })
+  }
 
   // The table edits the ACTIVE chain, so it is part of this query's identity
   // (#1021): keyed on 'fallback' alone, switching chains in the manager below
@@ -330,16 +338,16 @@ export default function FallbackPage() {
   // unfiltered manual chain (reordering a filtered subset would be ambiguous).
   const rankByKey = useMemo(() => new Map(orderedGroups.map((g, i) => [g.key, i + 1])), [orderedGroups])
   const query = search.trim().toLowerCase()
-  const filtersActive = query !== '' || filterVision || filterTools || minContext > 0 || tierFilter !== '' || platformFilter !== ''
+  const filtersActive = query !== '' || filterVision || filterTools || minContext > 0 || maxContext > 0 || tierFilter !== '' || platformFilter !== ''
   const visibleGroups = useMemo(() => orderedGroups.filter(g => {
     if (filterVision && !g.members.some(m => m.supportsVision)) return false
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
-    if (minContext > 0) {
-      // Context "common" mode: require the SMALLEST provider context to clear
-      // the threshold (guaranteed context); otherwise the largest does (best
-      // case). "max" keeps the old behaviour; "common" is the stricter one.
-      const ctx = ctxCommon ? groupMinContext(g.members) : groupMaxContext(g.members)
-      if (ctx < minContext) return false
+    if (minContext > 0 || maxContext > 0) {
+      // Window filter: the model's context (largest provider) must fall within
+      // [min, max]; an open end is ignored.
+      const ctx = groupMaxContext(g.members)
+      if (minContext > 0 && ctx < minContext) return false
+      if (maxContext > 0 && ctx > maxContext) return false
     }
     // Tier filter: a group qualifies when any member carries the chosen
     // capability tier (sizeLabel), matching what the detail page shows.
@@ -349,7 +357,7 @@ export default function FallbackPage() {
     if (platformFilter && !g.members.some(m => m.platform === platformFilter)) return false
     if (query && !groupMatchesQuery(g, query)) return false
     return true
-  }), [orderedGroups, filterVision, filterTools, minContext, ctxCommon, tierFilter, platformFilter, query])
+  }), [orderedGroups, filterVision, filterTools, minContext, maxContext, tierFilter, platformFilter, query])
 
   // Every platform present in the chain, sorted, for the provider dropdown.
   const platforms = useMemo(
@@ -385,7 +393,7 @@ export default function FallbackPage() {
   function clearFilters() {
     setSearchParams(prev => {
       const next = new URLSearchParams(prev)
-      for (const k of ['q', 'vision', 'tools', 'ctx', 'ctxmode', 'tier', 'platform']) next.delete(k)
+      for (const k of ['q', 'vision', 'tools', 'ctx', 'ctxmax', 'tier', 'platform']) next.delete(k)
       return next
     }, { replace: true })
   }
@@ -740,29 +748,21 @@ export default function FallbackPage() {
                   ))}
                 </div>
                 <div className="flex items-center gap-2 rounded-xl border px-2.5 py-1" role="group" aria-label={t('models.ctxTitle')}>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums w-10 text-right">
-                    {minContext > 0 ? `${ctxStopLabel(minContext)}+` : 'Any'}
+                  <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                    {ctxStopLabel(minContext)}{maxContext > 0 ? `–${ctxStopLabel(maxContext)}` : '+'}
                   </span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={CTX_STOPS.length - 1}
-                    step={1}
-                    value={ctxStopIndex(minContext)}
-                    onChange={e => setMinContext(CTX_STOPS[Number(e.target.value)] ?? 0)}
-                    aria-label={t('models.ctxTitle')}
-                    className="h-1 w-28 cursor-pointer accent-foreground"
+                  <DualRangeSlider
+                    stops={CTX_STOPS}
+                    lowIndex={ctxStopIndex(minContext)}
+                    highIndex={ctxStopIndex(maxContext || CTX_STOPS[CTX_STOPS.length - 1]!)}
+                    onChange={(lo, hi) => setContextRange(
+                      lo === 0 ? 0 : CTX_STOPS[lo] ?? 0,
+                      // The rightmost thumb means "no maximum".
+                      hi >= CTX_STOPS.length - 1 ? 0 : CTX_STOPS[hi] ?? 0,
+                    )}
+                    formatValue={ctxStopLabel}
+                    ariaLabel={t('models.ctxTitle')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setCtxCommon(!ctxCommon)}
-                    title={ctxCommon
-                      ? 'Showing models whose SMALLEST provider context clears the threshold (guaranteed). Click for best-case.'
-                      : 'Showing models whose LARGEST provider context clears the threshold (best case). Click for guaranteed ("common") context.'}
-                    className={`px-2 py-0.5 text-[11px] rounded-md border transition-colors whitespace-nowrap ${ctxCommon ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    {ctxCommon ? 'common' : 'max'}
-                  </button>
                 </div>
                 <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.bulkToggle')}>
                   <Tooltip text={t('models.enableAllHint')}>
