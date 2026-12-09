@@ -1379,6 +1379,7 @@
     "title": "Catene di fallback",
     "description": "Catene con nome, ognuna richiamabile come auto:<name> in /v1/models.",
     "count": "{count} catene",
+    "countOne": "{count} catena",
     "active": "Attiva",
     "default": "Predefinita",
     "activate": "Attiva",

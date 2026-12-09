@@ -1379,6 +1379,7 @@
     "title": "Rantai fallback",
     "description": "Rantai bernama, masing-masing dapat dipanggil sebagai auto:<name> di /v1/models.",
     "count": "{count} rantai",
+    "countOne": "{count} rantai",
     "active": "Aktif",
     "default": "Bawaan",
     "activate": "Aktifkan",

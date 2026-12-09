@@ -1379,6 +1379,7 @@
     "title": "Fallback-Ketten",
     "description": "Benannte Ketten, jede in /v1/models als auto:<name> aufrufbar.",
     "count": "{count} Ketten",
+    "countOne": "{count} Kette",
     "active": "Aktiv",
     "default": "Standard",
     "activate": "Aktivieren",

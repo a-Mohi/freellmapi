@@ -127,25 +127,25 @@ export function PenaltyInspector() {
   }
 
   return (
-    <section className="rounded-lg border bg-card">
+    <section className="rounded-3xl border bg-card">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={!collapsed}
         aria-label={collapsed ? t('common.show') : t('common.hide')}
-        className={`flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left ${collapsed ? '' : 'border-b'}`}
+        className={`flex w-full items-center justify-between gap-2 px-4 py-3 text-left ${collapsed ? '' : 'border-b'}`}
       >
-        <div className="flex items-center gap-2">
-          <AlertTriangle className="size-4 text-amber-600 dark:text-amber-400" />
-          <div>
+        <div className="flex min-w-0 items-center gap-2">
+          <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <div className="min-w-0">
             <h2 className="text-sm font-medium">{t('penaltyInspector.title')}</h2>
             <p className="text-xs text-muted-foreground">
               {t('penaltyInspector.subtitle', { minutes: data?.lookbackMinutes ?? 30 })}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-[4px] bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="rounded-[4px] bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
             {t('penaltyInspector.rowCount', { count: rows.length })}
           </span>
           <ChevronDown className={`size-4 text-muted-foreground transition-transform ${collapsed ? '-rotate-90' : ''}`} />

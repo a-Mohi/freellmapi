@@ -1379,6 +1379,7 @@
     "title": "回退鏈",
     "description": "具名鏈，每一條都能在 /v1/models 中以 auto:<name> 呼叫。",
     "count": "{count} 條鏈",
+    "countOne": "{count} 條鏈",
     "active": "使用中",
     "default": "預設",
     "activate": "啟用",

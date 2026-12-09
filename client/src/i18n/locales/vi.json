@@ -1379,6 +1379,7 @@
     "title": "Chuỗi dự phòng",
     "description": "Các chuỗi có tên, mỗi chuỗi gọi được bằng auto:<name> trong /v1/models.",
     "count": "{count} chuỗi",
+    "countOne": "{count} chuỗi",
     "active": "Đang dùng",
     "default": "Mặc định",
     "activate": "Kích hoạt",

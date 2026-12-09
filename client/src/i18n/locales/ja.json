@@ -1379,6 +1379,7 @@
     "title": "フォールバックチェーン",
     "description": "名前付きチェーン。/v1/models では auto:<name> として呼び出せます。",
     "count": "{count} 件のチェーン",
+    "countOne": "{count} 件のチェーン",
     "active": "使用中",
     "default": "デフォルト",
     "activate": "有効にする",

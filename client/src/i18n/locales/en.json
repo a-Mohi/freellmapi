@@ -1378,6 +1378,7 @@
     "title": "Fallback chains",
     "description": "Named chains, each callable as auto:<name> in /v1/models.",
     "count": "{count} chains",
+    "countOne": "{count} chain",
     "active": "Active",
     "default": "Default",
     "activate": "Activate",

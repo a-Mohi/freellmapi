@@ -1379,6 +1379,7 @@
     "title": "سلاسل التجاوز",
     "description": "سلاسل مُسمّاة، يمكن استدعاء كل منها بالصيغة auto:<name> في ‎/v1/models.",
     "count": "{count} سلسلة",
+    "countOne": "{count} سلسلة",
     "active": "نشطة",
     "default": "افتراضية",
     "activate": "تفعيل",

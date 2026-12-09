@@ -1379,6 +1379,7 @@
     "title": "폴백 체인",
     "description": "이름이 있는 체인. /v1/models에서 auto:<name>으로 호출할 수 있습니다.",
     "count": "체인 {count}개",
+    "countOne": "체인 {count}개",
     "active": "사용 중",
     "default": "기본",
     "activate": "활성화",

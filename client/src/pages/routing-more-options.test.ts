@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 // The Routing strategy card opens on the strategy pills and nothing else. The
 // secondary knobs added since (key selection, exploration, peak hours) sit
-// behind a "More options" disclosure on the right of the pill row. This pins
+// behind a "More options" disclosure toggled from the card header row. This pins
 // that layout: the knobs are easy to drag back out into the open by accident,
 // and the "(peak hours)" marker on the weight summary must stay out of the
 // disclosure because it explains what routing is doing right now.
@@ -57,10 +57,17 @@ describe('routing strategy "More options" disclosure', () => {
     expect(at).toBeLessThan(disclosureStart)
   })
 
-  it('puts the toggle on the strategy pill row', () => {
+  it('puts the toggle on the card header row at the far right', () => {
     expect(page).toContain('<div className="flex flex-wrap items-start gap-x-4 gap-y-2">')
+    expect(page).toContain('<div className="flex items-center justify-between gap-2 px-4 py-3">')
     expect(page).toContain("{t('strategies.moreOptions')}")
     expect(page).toContain('<ChevronDown')
+    // The toggle lives in the header (same far-right edge as the chain and
+    // pressure cards' chevrons), not floating beside the weight sliders.
+    const toggleAt = page.indexOf("aria-label={t('strategies.moreOptions')}")
+    const contentAt = page.indexOf('<div className="flex flex-wrap items-start gap-x-4 gap-y-2">')
+    expect(toggleAt).toBeGreaterThan(0)
+    expect(contentAt).toBeGreaterThan(toggleAt)
   })
 })
 

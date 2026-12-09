@@ -16,7 +16,7 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
-import { Boxes, ChevronDown, Search, X } from 'lucide-react'
+import { Boxes, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -141,7 +141,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="shrink-0 space-y-0.5">
+    <div className="min-w-[200px] flex-1 space-y-0.5">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
@@ -163,7 +163,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
               onPointerUp={commit}
               onTouchEnd={commit}
               onBlur={commit}
-              className="h-1 w-20 shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-50"
+              className="h-1 min-w-0 flex-1 cursor-pointer disabled:cursor-default disabled:opacity-50"
               style={{ accentColor: 'var(--foreground)' }}
               aria-label={`${label} weight`}
             />
@@ -588,32 +588,50 @@ export default function FallbackPage() {
           </div>
           <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:sticky lg:top-16 lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto lg:pr-1 scroll-thin">
             {/* Strategy selector */}
-            <section className="rounded-3xl border bg-card px-4 py-2.5">
-              <div className="flex flex-col gap-0.5 mb-1.5">
-                <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
-                {routing?.weights && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {t('strategies.weightsSummary', {
-                      reliability: Math.round(routing.weights.reliability * 100),
-                      speed: Math.round(routing.weights.speed * 100),
-                      intelligence: Math.round(routing.weights.intelligence * 100),
-                    })}
-                    {/* These numbers are not the preset's while the peak-hours
-                        adjustment is firing, so say so right where they are read. */}
-                    {routing.peakAdjusted && (
-                      <Tooltip text={t('strategies.peakActiveHint')}>
-                        <span className="ml-1 cursor-help underline decoration-dotted underline-offset-2">
-                          {t('strategies.peakActive')}
-                        </span>
-                      </Tooltip>
+            <section className="rounded-3xl border bg-card">
+              <div className="flex items-center justify-between gap-2 px-4 py-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  <SlidersHorizontal className="size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
+                    {routing?.weights && (
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        {t('strategies.weightsSummary', {
+                          reliability: Math.round(routing.weights.reliability * 100),
+                          speed: Math.round(routing.weights.speed * 100),
+                          intelligence: Math.round(routing.weights.intelligence * 100),
+                        })}
+                        {/* These numbers are not the preset's while the peak-hours
+                            adjustment is firing, so say so right where they are read. */}
+                        {routing.peakAdjusted && (
+                          <Tooltip text={t('strategies.peakActiveHint')}>
+                            <span className="ml-1 cursor-help underline decoration-dotted underline-offset-2">
+                              {t('strategies.peakActive')}
+                            </span>
+                          </Tooltip>
+                        )}
+                      </span>
                     )}
-                  </span>
-                )}
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={toggleOptions}
+                    aria-expanded={!optionsCollapsed}
+                    aria-label={t('strategies.moreOptions')}
+                    title={t('strategies.moreOptions')}
+                    className="-mr-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  >
+                    <ChevronDown className={`size-4 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
+                  </button>
+                </div>
               </div>
 
-              {/* Pills left, weight sliders beside Adjust, the quiet
-                  "More options" disclosure at the row's end. Everything
-                  secondary hangs off that toggle so the card reads as one choice. */}
+              <div className="px-4 pb-3">
+              {/* Pills left, weight sliders filling the rest of the row beside
+                  Adjust. Everything secondary hangs off the header toggle so
+                  the card reads as one choice. */}
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
                   {STRATEGIES.map(s => {
@@ -672,17 +690,6 @@ export default function FallbackPage() {
                     onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
                   />
                 )}
-
-                <button
-                  type="button"
-                  onClick={toggleOptions}
-                  aria-expanded={!optionsCollapsed}
-                  aria-label={t('strategies.moreOptions')}
-                  title={t('strategies.moreOptions')}
-                  className="inline-flex items-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                >
-                  <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
-                </button>
               </div>
 
               {isManual && (
@@ -781,6 +788,7 @@ export default function FallbackPage() {
                   <ProviderMomentControl />
                   </div>
                 </div>
+              </div>
               </div>
 
             </section>

@@ -1379,6 +1379,7 @@
     "title": "Łańcuchy awaryjne",
     "description": "Nazwane łańcuchy, każdy wywoływany jako auto:<name> w /v1/models.",
     "count": "Łańcuchy: {count}",
+    "countOne": "Łańcuch: {count}",
     "active": "Aktywny",
     "default": "Domyślny",
     "activate": "Aktywuj",

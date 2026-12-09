@@ -1379,6 +1379,7 @@
     "title": "Yedek zincirleri",
     "description": "Adlandırılmış zincirler; her biri /v1/models içinde auto:<name> olarak çağrılabilir.",
     "count": "{count} zincir",
+    "countOne": "{count} zincir",
     "active": "Etkin",
     "default": "Varsayılan",
     "activate": "Etkinleştir",

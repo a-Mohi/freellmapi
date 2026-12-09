@@ -1379,6 +1379,7 @@
     "title": "Cadeias de fallback",
     "description": "Cadeias nomeadas, cada uma chamável como auto:<name> em /v1/models.",
     "count": "{count} cadeias",
+    "countOne": "{count} cadeia",
     "active": "Ativa",
     "default": "Padrão",
     "activate": "Ativar",

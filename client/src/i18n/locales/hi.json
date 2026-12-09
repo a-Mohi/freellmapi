@@ -1379,6 +1379,7 @@
     "title": "फ़ॉलबैक चेन",
     "description": "नामित चेन, हर एक /v1/models में auto:<name> के रूप में उपलब्ध।",
     "count": "{count} चेन",
+    "countOne": "{count} चेन",
     "active": "सक्रिय",
     "default": "डिफ़ॉल्ट",
     "activate": "सक्रिय करें",

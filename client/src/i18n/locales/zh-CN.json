@@ -1379,6 +1379,7 @@
     "title": "回退链",
     "description": "命名链，每条都可在 /v1/models 中以 auto:<name> 调用。",
     "count": "{count} 条链",
+    "countOne": "{count} 条链",
     "active": "使用中",
     "default": "默认",
     "activate": "激活",

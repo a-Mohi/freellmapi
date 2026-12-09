@@ -53,7 +53,11 @@ describe('chain manager', () => {
       expect(lookup(dictionary, 'chains.deleteConfirm'), `${name}.chains.deleteConfirm`)
         .toContain('{name}')
       expect(lookup(dictionary, 'chains.count'), `${name}.chains.count`).toContain('{count}')
+      // Singular badge copy ("1 chain", not "1 chains") — same pattern as
+      // keys.exportKey / keys.exportKeys plural in the export dialog.
+      expect(lookup(dictionary, 'chains.countOne'), `${name}.chains.countOne`).toContain('{count}')
     }
+    expect(source).toContain('chains.countOne')
   })
 
   it('lives on the Fallback page as a collapsible panel, not a nav entry', () => {

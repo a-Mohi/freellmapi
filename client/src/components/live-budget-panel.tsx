@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronDown, RefreshCw } from 'lucide-react'
+import { ChevronDown, Gauge, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import {
   platformColor,
@@ -383,28 +383,21 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   }, [data])
 
   return (
-    <section className="rounded-3xl border bg-card p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-medium">{t('models.liveBudget')}</h2>
-          {updatedAt !== undefined && (
-            <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground" title="Usage is refreshed every 30s from recorded requests">
-              <span className="size-1.5 rounded-[4px] bg-emerald-500 animate-pulse" aria-hidden />
-              live · {agoLabel(updatedAt)}
-            </span>
-          )}
+    <section className="rounded-3xl border bg-card">
+      <div className="flex items-center justify-between gap-2 px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Gauge className="size-4 shrink-0 text-muted-foreground" />
+          <div className="min-w-0">
+            <h2 className="text-sm font-medium">{t('models.liveBudget')}</h2>
+            {updatedAt !== undefined && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground" title="Usage is refreshed every 30s from recorded requests">
+                <span className="size-1.5 shrink-0 rounded-[4px] bg-emerald-500 animate-pulse" aria-hidden />
+                live · {agoLabel(updatedAt)}
+              </p>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleBody}
-            aria-expanded={!bodyCollapsed}
-            aria-label={bodyCollapsed ? t('common.show') : t('common.hide')}
-            data-testid="live-budget-body-toggle"
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <ChevronDown className={cn('size-3.5 transition-transform', !bodyCollapsed && 'rotate-180')} />
-          </button>
+        <div className="flex shrink-0 items-center gap-2">
           {onRefresh && (
             <button
               type="button"
@@ -413,14 +406,25 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
               title="Refresh now"
               className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <RefreshCw className="size-3.5" />
+              <RefreshCw className="size-4" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={toggleBody}
+            aria-expanded={!bodyCollapsed}
+            aria-label={bodyCollapsed ? t('common.show') : t('common.hide')}
+            data-testid="live-budget-body-toggle"
+            className="-mr-1 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronDown className={cn('size-4 transition-transform', !bodyCollapsed && 'rotate-180')} />
+          </button>
         </div>
       </div>
 
+      <div className="px-4 pb-4">
       {segments.rows.length > 0 && (
-        <div className="mt-3 flex h-2 overflow-hidden rounded-[4px] bg-muted ring-1 ring-inset ring-border/40">
+        <div className="flex h-2 overflow-hidden rounded-[4px] bg-muted ring-1 ring-inset ring-border/40">
           {segments.rows.map(r => (
             <div
               key={r.key}
@@ -442,6 +446,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
             {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
           </div>
         </div>
+      </div>
       </div>
     </section>
   )

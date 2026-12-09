@@ -1379,6 +1379,7 @@
     "title": "Chaînes de repli",
     "description": "Chaînes nommées, chacune appelable via auto:<name> dans /v1/models.",
     "count": "{count} chaînes",
+    "countOne": "{count} chaîne",
     "active": "Active",
     "default": "Par défaut",
     "activate": "Activer",

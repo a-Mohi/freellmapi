@@ -1379,6 +1379,7 @@
     "title": "Fallback-ketens",
     "description": "Benoemde ketens, elk aan te roepen als auto:<name> in /v1/models.",
     "count": "{count} ketens",
+    "countOne": "{count} keten",
     "active": "Actief",
     "default": "Standaard",
     "activate": "Activeren",

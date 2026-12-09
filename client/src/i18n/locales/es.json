@@ -1379,6 +1379,7 @@
     "title": "Cadenas de reserva",
     "description": "Cadenas con nombre, cada una invocable como auto:<name> en /v1/models.",
     "count": "{count} cadenas",
+    "countOne": "{count} cadena",
     "active": "Activa",
     "default": "Predeterminada",
     "activate": "Activar",
