@@ -5,8 +5,10 @@ import { OpenAICompatProvider } from '../providers/openai-compat.js';
 import { decrypt } from '../lib/crypto.js';
 import { decryptProxyUrl } from '../lib/key-proxy.js';
 import { withKeyProxy } from '../lib/proxy.js';
-import { discoverProviderModels, type DiscoveredModel } from './model-discovery.js';
+import { discoverProviderModels, classifyModelId, type DiscoveredModel } from './model-discovery.js';
 import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
+import { registerDiscoveredModels } from './builtin-model-discovery.js';
+import { registerCustomModels } from './custom-model-register.js';
 
 // ── Provider model watch: notify-only discovery (#custom fork feature) ───────
 //
@@ -81,6 +83,13 @@ export interface WatchObservation {
   lastSeenAt: number;
 }
 
+/** `PROVIDER_MODEL_WATCH_AUTOADD`: 'on' (default) registers confirmed-free
+ *  models; 'off'/'0'/'false' keeps the panel notify-only. */
+export function autoAddEnabled(): boolean {
+  const raw = process.env.PROVIDER_MODEL_WATCH_AUTOADD?.trim().toLowerCase();
+  return !(raw === 'off' || raw === '0' || raw === 'false' || raw === 'disabled');
+}
+
 export interface WatchPassResult {
   platforms: number;
   /** Models reported by /models that are NOT registered locally. */
@@ -89,6 +98,8 @@ export interface WatchPassResult {
   new: number;
   /** Models that had stopped appearing and were marked gone by this pass. */
   cleared: number;
+  /** New confirmed-free models registered + enabled on the chain. */
+  added: number;
   failures: Array<{ platform: string; error: string }>;
 }
 
@@ -178,9 +189,40 @@ function registeredIds(db: Db, platform: string, endpointScope: string): Set<str
   );
 }
 
+/**
+ * Register confirmed-free discovered models for one platform/scope as ENABLED
+ * routers (auto-add). Reuses the existing registration paths:
+ *  - custom endpoints go through registerCustomModels (binds to the endpoint key,
+ *    inserts enabled, adds to chain + profiles);
+ *  - built-in platforms go through registerDiscoveredModels (explicit=false, so a
+ *    tombstoned/deleted model stays deleted).
+ * Returns the number of rows actually created.
+ */
+function registerFreeModels(
+  db: Db,
+  platform: string,
+  scope: string,
+  key: KeyRow,
+  models: DiscoveredModel[],
+): number {
+  if (platform === 'custom') {
+    if (!key.base_url) return 0;
+    const entries = models.map(m => ({
+      modelId: m.id,
+      displayName: null,
+      supportsVision: m.vision === true,
+    }));
+    const res = registerCustomModels(db, key.base_url, undefined, undefined, key.id, entries);
+    return res.registered.filter(r => r.created).length;
+  }
+  const entries = models.map(m => ({ modelId: m.id, contextWindow: m.contextWindow, vision: m.vision }));
+  const res = registerDiscoveredModels(db, platform, entries, { explicit: false });
+  return res.created.length;
+}
+
 /** One notify-only pass. Never routes, never registers, never deletes. */
 export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
-  const result: WatchPassResult = { platforms: 0, unseen: 0, new: 0, cleared: 0, failures: [] };
+  const result: WatchPassResult = { platforms: 0, unseen: 0, new: 0, cleared: 0, added: 0, failures: [] };
   if (!providerModelWatchEnabled()) return result;
 
   ensureWatchTable(db);
@@ -245,11 +287,19 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
     const registered = registeredIds(db, platform, scope);
     result.platforms += 1;
 
+    // Confirmed-free chat models this pass should REGISTER (auto-add). Only the
+    // provider explicitly marking a model free qualifies — a model with no price
+    // or a plainly paid one is left as a notification, never auto-enabled,
+    // because enabling a paid model would spend real money.
+    const toAdd: DiscoveredModel[] = [];
+
     for (const model of discovered) {
       if (registered.has(model.id)) continue;
       // Media/embedding ids are not chat models; a notification about them
-      // would just be noise. Keep the watch to chat.
-      if (model.kind !== undefined) continue;
+      // would just be noise. Keep the watch to chat. classifyModelId is the
+      // fallback for upstreams (Kilo) that ship bare ids with no kind and that
+      // the parser may otherwise miss (e.g. lyria music models).
+      if (model.kind !== undefined || classifyModelId(model.id) !== undefined) continue;
 
       const key = `${platform}\u0000${scope}\u0000${model.id}`;
       seenNow.add(key);
@@ -266,7 +316,27 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
       });
       result.unseen += 1;
       if (isNew) result.new += 1;
+      // Only confirmed-free models qualify for auto-add. Belt-and-braces: also
+      // skip ids the classifier recognises as media, in case a stale binary or a
+      // parser gap let one through — a music/video/embedding model must never be
+      // auto-enabled as a chat router.
+      if (model.isFree === true && autoAddEnabled() && classifyModelId(model.id) === undefined) toAdd.push(model);
     }
+
+    // Register the confirmed-free ones as enabled routers on the chain. The
+    // registration helpers insert with enabled=1 and honour tombstones, so a
+    // model the operator deleted stays deleted.
+    if (toAdd.length > 0) {
+      try {
+        const added = registerFreeModels(db, platform, scope, usedKey, toAdd);
+        result.added += added;
+      } catch (err: any) {
+        const message = err?.message ?? String(err);
+        result.failures.push({ platform, error: `auto-add: ${message}` });
+        console.error(`[provider-model-watch] auto-add ${platform}: ${message}`);
+      }
+    }
+
   }
 
   // Mark rows that this pass no longer saw as gone — but only for platforms we

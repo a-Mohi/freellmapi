@@ -27,6 +27,7 @@ vi.mock('../../lib/proxy.js', async () => {
 
 const ORIGINAL_WATCH = process.env.PROVIDER_MODEL_WATCH;
 const ORIGINAL_INTERVAL = process.env.PROVIDER_MODEL_WATCH_INTERVAL_MS;
+const ORIGINAL_AUTOADD = process.env.PROVIDER_MODEL_WATCH_AUTOADD;
 
 function addBuiltinKey(platform: string): void {
   getDb().prepare(`
@@ -63,6 +64,8 @@ describe('provider model watch', () => {
     else process.env.PROVIDER_MODEL_WATCH = ORIGINAL_WATCH;
     if (ORIGINAL_INTERVAL === undefined) delete process.env.PROVIDER_MODEL_WATCH_INTERVAL_MS;
     else process.env.PROVIDER_MODEL_WATCH_INTERVAL_MS = ORIGINAL_INTERVAL;
+    if (ORIGINAL_AUTOADD === undefined) delete process.env.PROVIDER_MODEL_WATCH_AUTOADD;
+    else process.env.PROVIDER_MODEL_WATCH_AUTOADD = ORIGINAL_AUTOADD;
   });
 
   it('does nothing with no configured keys', async () => {
@@ -72,7 +75,7 @@ describe('provider model watch', () => {
     expect(discover).not.toHaveBeenCalled();
   });
 
-  it('records unregistered models and never writes to the models table', async () => {
+  it('records unregistered models; un-priced ones stay notify-only (not auto-added)', async () => {
     addCustomKey('https://relay.example');
     discover.mockResolvedValue([
       { id: 'brand-new-chat', ownedBy: null },
@@ -84,9 +87,41 @@ describe('provider model watch', () => {
     expect(result.platforms).toBe(1);
     expect(result.unseen).toBe(1); // the embedding id is skipped
     expect(result.new).toBe(1);
+    expect(result.added).toBe(0); // no price → not confirmed free → not auto-added
     expect(listWatchedModels(getDb()).map(m => m.modelId)).toEqual(['brand-new-chat']);
-    // Notify-only: nothing became routable.
     expect(registeredIds()).toEqual([]);
+  });
+
+  it('auto-adds and enables provider-marked-free models', async () => {
+    addCustomKey('https://relay.example');
+    discover.mockResolvedValue([
+      { id: 'free-a', ownedBy: null, isFree: true },
+      { id: 'paid-b', ownedBy: null, isFree: false },
+      { id: 'unknown-c', ownedBy: null },
+    ]);
+
+    const result = await runProviderModelWatch(getDb());
+
+    // Only the confirmed-free model is registered; paid and unknown are not.
+    expect(result.added).toBe(1);
+    const rows = getDb().prepare("SELECT model_id, enabled FROM models WHERE platform = 'custom'").all() as { model_id: string; enabled: number }[];
+    expect(rows.map(r => r.model_id)).toEqual(['free-a']);
+    expect(rows[0]!.enabled).toBe(1);
+    // Registered now, so it drops out of the notify list on the next look.
+    const reg = getDb().prepare("SELECT 1 FROM fallback_config WHERE model_db_id = (SELECT id FROM models WHERE model_id = 'free-a')").get();
+    expect(reg).toBeTruthy();
+  });
+
+  it('does not auto-add when PROVIDER_MODEL_WATCH_AUTOADD is off', async () => {
+    process.env.PROVIDER_MODEL_WATCH_AUTOADD = 'off';
+    addCustomKey('https://relay.example');
+    discover.mockResolvedValue([{ id: 'free-a', ownedBy: null, isFree: true }]);
+
+    const result = await runProviderModelWatch(getDb());
+
+    expect(result.added).toBe(0);
+    expect(registeredIds()).toEqual([]);
+    expect(listWatchedModels(getDb()).map(m => m.modelId)).toEqual(['free-a']);
   });
 
   it('does not report a model that is already registered locally', async () => {

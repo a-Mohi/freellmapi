@@ -292,6 +292,10 @@ const KIND_ID_MARKERS: ReadonlyArray<readonly [DiscoveredModelKind, RegExp]> = [
   // Text-to-speech families.
   ['audio', /^tts$/],
   ['audio', /^cosyvoice\d*$/],
+  // Music / audio generation families that carry no type metadata upstream
+  // (Kilo serves `google/lyria-3-*` as bare ids). Not chat models.
+  ['audio', /^lyria\d*$/],
+  ['audio', /^musicgen\d*$/],
   // Video generation: Wan2.2's own tokens (`wan2`, `t2v`, `i2v`) plus ids that
   // simply say video (HunyuanVideo, LTX-Video, ...).
   ['video', /^wan\d*$/],
