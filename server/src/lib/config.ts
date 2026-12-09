@@ -45,7 +45,6 @@ export interface Config {
   /** JSON body limit (bytes) for the LLM wire surfaces — see
    *  parseRequestBodyLimitBytes. REQUEST_BODY_LIMIT_MB overrides. */
   requestBodyLimitBytes: number;
-  nodeEnv: string;
   serveStaticAssets: boolean;
   /**
    * Express `trust proxy` setting, parsed from TRUST_PROXY (#1024).
@@ -90,7 +89,6 @@ export function loadConfig(): Config {
     clientDist: process.env.CLIENT_DIST ?? null,
     proxyRateLimitRpm: parseRateLimitRpm(),
     requestBodyLimitBytes: parseRequestBodyLimitBytes(),
-    nodeEnv: process.env.NODE_ENV ?? 'development',
     serveStaticAssets: true,
     trustProxy: parseTrustProxy(),
     // CSP_UPGRADE_INSECURE_REQUESTS: true|false forces the directive on/off;

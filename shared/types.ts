@@ -715,9 +715,3 @@ export interface QuotaOutlookResponse {
 
 // ---- Provider Dashboard Types ----
 
-export interface ModelTestResult {
-  success: boolean;
-  modelId: string;
-  latencyMs: number;
-  error?: string;
-}

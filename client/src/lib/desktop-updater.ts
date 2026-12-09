@@ -74,4 +74,3 @@ export function useDesktopUpdater() {
   }
 }
 
-export type DesktopUpdater = NonNullable<ReturnType<typeof useDesktopUpdater>>

@@ -177,7 +177,8 @@ function reportedForProvider(rows: QuotaObservationView[], now: number): LiveBud
   return [...byMetric.values()]
     .sort((a, b) => (order[a.metric] ?? 9) - (order[b.metric] ?? 9) || a.metric.localeCompare(b.metric))
     .map(row => {
-      let { limit, remaining, resetAt } = row;
+      const limit = row.limit;
+      let { remaining, resetAt } = row;
       if (resetAt && limit != null && utcMillis(resetAt) <= now) {
         remaining = limit;
         resetAt = null;
@@ -217,7 +218,6 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
     keyIds: Set<number>;
   }
   const providersByKey = new Map<string, ProviderInfo>();
-  const providerByKeyId = new Map<number, ProviderInfo>();
   const platformProvider = new Map<string, ProviderInfo>();
   for (const k of keyRows) {
     const scope = k.platform === 'custom' ? endpointScopeForBaseUrl(k.base_url) : null;

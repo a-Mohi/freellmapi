@@ -206,7 +206,7 @@ describe('fallback hardening (items 3, 4, 5, 6)', () => {
     expect(cooldownRowFor(firstModel)).toBeDefined();
   });
 
-  it('item 5: the wall-clock budget allows one failover hop, then stops with the rich exhaustion error', async () => {
+  it('item 5: attempts 0-1 spend the budget, attempt 2 gets one fresh window, then the rich exhaustion error', async () => {
     process.env.FALLBACK_TIME_BUDGET_MS = '1';
     chatCompletion.mockImplementation(async () => {
       await new Promise(r => setTimeout(r, 15)); // ensure the budget is spent after attempt 0
@@ -218,13 +218,14 @@ describe('fallback hardening (items 3, 4, 5, 6)', () => {
     }, key);
 
     expect(status).toBe(429);
-    // The first attempt always runs, and so does the first RETRY even on a
-    // spent budget (#751) — attempt 2 is where the chain stops.
-    expect(chatCompletion).toHaveBeenCalledTimes(2);
+    // Attempts 0-1 are budget-exempt (#751); when their slow failures spend
+    // the whole budget, attempt 2 is granted exactly one fresh window
+    // (fallback-loop fresh-window grant) — attempt 3 is where it stops.
+    expect(chatCompletion).toHaveBeenCalledTimes(3);
     expect(body.error.message).toContain('retry time budget');
     expect(body.error.message).toContain('paused by provider free limits');
     expect(body.error.message).toContain('Add keys from more providers in Keys.');
-    expect(headers.get('x-fallback-attempts')).toBe('2');
+    expect(headers.get('x-fallback-attempts')).toBe('3');
     expect(headers.get('x-fallback-trail')).toContain('rate_limited');
   });
 

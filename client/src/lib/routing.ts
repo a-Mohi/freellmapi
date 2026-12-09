@@ -132,18 +132,6 @@ export interface RoutingData {
 // A merged row: fallback-chain metadata + live bandit scores.
 export type Row = FallbackEntry & Partial<RoutingScore>
 
-export interface TokenUsageData {
-  totalBudget: number
-  totalUsed: number
-  /** Usage from models that contribute to totalBudget (budget > 0), not clamped
-   *  per model. Kept for /token-usage consumers; the Models page panel reads
-   *  /live-budget (LiveBudgetData below) instead. */
-  cappedUsed?: number
-  /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
-   *  legend keep that order. */
-  models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number; enabled?: boolean }[]
-}
-
 // ── Live budget (GET /api/fallback/live-budget) ──────────────────────────────
 // The monthly token pool restructured provider -> model, joined with dynamic
 // rate windows (counted from the request ledger) and each provider's own
@@ -339,17 +327,6 @@ export function formatTokens(n: number): string {
   return String(n)
 }
 
-export function formatPercent(value: number): string {
-  const pct = Math.max(0, Math.min(100, value * 100))
-  if (pct > 0 && pct < 0.1) return '<0.1%'
-  if (pct > 99.9 && pct < 100) {
-    const floored = Math.floor(pct * 100) / 100
-    return `${floored.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`
-  }
-  const digits = pct < 10 ? 1 : 0
-  return `${pct.toFixed(digits).replace(/\.0$/, '')}%`
-}
-
 // Compact context-window label (whole-number K/M, base 1000): 8000 → "8K",
 // 128000 → "128K", 1_000_000 → "1M". Used by the catalog context badge/filter.
 export function formatContext(n: number): string {
@@ -361,16 +338,6 @@ export function formatContext(n: number): string {
 // The largest context window across a logical model's providers.
 export function groupMaxContext(members: Row[]): number {
   return Math.max(0, ...members.map(m => m.contextWindow ?? 0))
-}
-
-// The SMALLEST context window across a logical model's providers — the context
-// a request is guaranteed on whichever provider serves it. A model on one 1M
-// provider and one 8K provider only has a "common" 8K. Zeros (unknown) are
-// ignored so an unrecorded provider does not drag the whole group to 0; an
-// all-unknown group reads 0.
-export function groupMinContext(members: Row[]): number {
-  const known = members.map(m => m.contextWindow ?? 0).filter(v => v > 0)
-  return known.length ? Math.min(...known) : 0
 }
 
 // For models with no monthly token budget, surface their rate quota instead.

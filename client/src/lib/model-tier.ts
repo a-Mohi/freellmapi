@@ -33,11 +33,6 @@ export function tierInfoForKey(key: string | null | undefined): TierInfo {
   return TIERS[(key as SizeLabel)] ?? TIERS.Small
 }
 
-/** True when `label` is one of the recognized capability tiers. */
-export function isKnownTier(label: string | null | undefined): label is SizeLabel {
-  return !!label && (SIZE_LABELS as readonly string[]).includes(label)
-}
-
 /** The strongest tier among a group's members (by position in TIER_ORDER),
  *  for the chip a grouped row shows. Blank/unknown labels are ignored. */
 export function bestTierKey(labels: readonly (string | null | undefined)[]): string {

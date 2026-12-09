@@ -43,7 +43,3 @@ export function loadCustomFilters(trustProjectFilters: boolean): ToolFilterRule[
   return cached;
 }
 
-export function _clearCustomFilterCacheForTesting(): void {
-  cacheKey = '';
-  cached = [];
-}

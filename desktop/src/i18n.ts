@@ -8,7 +8,6 @@
 
 export const NATIVE_LOCALES = ['en', 'zh-CN', 'fr', 'es', 'pt-BR', 'it'] as const;
 export type NativeLocale = (typeof NATIVE_LOCALES)[number];
-export const DEFAULT_NATIVE_LOCALE: NativeLocale = 'en';
 
 // `navigator.language`-style value → closest supported locale (primary subtag).
 export function normalizeLocale(raw: string | undefined | null): NativeLocale {
