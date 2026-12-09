@@ -41,7 +41,7 @@ function DecisionModelCard({
   // Same one-click proof the chat and search tables have: send one decision to
   // this row and say which model actually answered.
   const test = useMutation({
-    mutationFn: () => apiFetch<{ model: string; latencyMs: number }>(`/api/decisions/models/${m.id}/test`, {
+    mutationFn: () => apiFetch<{ model: string; latencyMs: number; answer?: string | null; questionType?: 'choice' | 'noul' }>(`/api/decisions/models/${m.id}/test`, {
       method: 'POST',
     }),
   })
@@ -81,6 +81,8 @@ function DecisionModelCard({
       {test.isSuccess && (
         <p role="status" className="mt-2 text-xs text-muted-foreground">
           {t('decision.tryServedBy', { model: test.data.model, latency: test.data.latencyMs })}
+          {test.data.answer ? ` · ${test.data.answer}` : ''}
+          {test.data.questionType === 'noul' ? ' (yes/no)' : ''}
         </p>
       )}
       {test.isError && <p role="alert" className="mt-2 text-xs text-destructive">{test.error.message}</p>}

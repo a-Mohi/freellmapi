@@ -77,6 +77,20 @@ const TEST_DECISION = {
   },
 };
 
+// A yes/no question for the fallback. Several decision models (Respan, some
+// HAL-X/aisense configs) accept ONLY noul questions and reject a choice one, so
+// a choice-only Test would wrongly paint them broken. When the choice test
+// fails, retry with this and report success if it answers.
+const TEST_NOUL = {
+  state: 'The sky is clear and blue today.',
+  questions: {
+    answer: {
+      type: 'noul' as const,
+      instructions: 'Is this sentence about the sky?',
+    },
+  },
+};
+
 decisionsRouter.post('/models/:id/test', async (req: Request, res: Response) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) {
@@ -96,10 +110,30 @@ decisionsRouter.post('/models/:id/test', async (req: Request, res: Response) => 
       provider: result.provider,
       latencyMs: Date.now() - started,
       answer: (result.answers.answer as { choice?: string } | undefined)?.choice ?? null,
+      questionType: 'choice',
     });
-  } catch (err: any) {
-    const status = err instanceof DecisionError ? err.status : 502;
-    res.status(status).json({ error: { message: err?.message ?? 'Decision test failed', ...(err?.code ? { code: err.code } : {}) } });
+    return;
+  } catch (choiceErr: any) {
+    // Fall back to a noul (yes/no) question before declaring the model broken.
+    try {
+      const result = await runDecision(TEST_NOUL, { rowId: id, clientAgent: 'dashboard' });
+      res.json({
+        success: true,
+        model: result.model,
+        provider: result.provider,
+        latencyMs: Date.now() - started,
+        // Report the yes/no probability as a readable answer.
+        answer: typeof (result.answers.answer as { noul?: number })?.noul === 'number'
+          ? `yes ${Math.round(((result.answers.answer as { noul: number }).noul) * 100)}%`
+          : 'yes/no',
+        questionType: 'noul',
+      });
+      return;
+    } catch {
+      // Both failed: surface the ORIGINAL choice error (the more general one).
+      const status = choiceErr instanceof DecisionError ? choiceErr.status : 502;
+      res.status(status).json({ error: { message: choiceErr?.message ?? 'Decision test failed', ...(choiceErr?.code ? { code: choiceErr.code } : {}) } });
+    }
   }
 });
 
