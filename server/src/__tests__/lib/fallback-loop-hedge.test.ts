@@ -279,6 +279,36 @@ describe('fallback loop time-budget hedging', () => {
     expect(h.onExhausted).toHaveBeenCalledTimes(1);
     expect(h.onExhausted.mock.calls[0][1].timedOut).toBe(true);
   });
+
+  it('moves on from slow first attempts instead of starving later candidates', async () => {
+    // Attempts 0-1 are exempt from the loop budget (#751), so two slow
+    // failures (350ms each against a 300ms budget) used to leave attempt 2
+    // refused at the loop-top check — healthy routes behind the stalled
+    // ones never ran. Attempt 2 now gets one fresh budget window.
+    const state = newFallbackState();
+    const slow429 = async () => {
+      await new Promise(r => setTimeout(r, 350));
+      throw Object.assign(new Error('fake API error 429: rate limit'), { status: 429 });
+    };
+    const dispatch = vi.fn()
+      .mockImplementationOnce(slow429)
+      .mockImplementationOnce(slow429)
+      .mockImplementation(async () => 'done');
+
+    const h = hooks(state, {
+      maxRetries: 5,
+      timeBudgetMs: 300,
+      abortInFlight: vi.fn(),
+      route: () => leasedRoute().route,
+      dispatch,
+    });
+
+    await runFallbackLoop(h);
+
+    expect(dispatch).toHaveBeenCalledTimes(3);
+    expect(h.onExhausted).not.toHaveBeenCalled();
+    expect(h.logFailure).toHaveBeenCalledTimes(2);
+  });
 });
 
 /**

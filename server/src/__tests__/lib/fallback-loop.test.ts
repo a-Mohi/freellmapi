@@ -561,7 +561,7 @@ describe('a 403 that says the API key is invalid is key-auth, not model-forbidde
 });
 
 describe('runFallbackLoop: wall-clock retry budget', () => {
-  it('always allows one failover hop, then stops and reports timedOut (#751)', async () => {
+  it('always allows one failover hop, grants attempt 2 a fresh window, then stops (#751)', async () => {
     const dispatch = vi.fn(async () => {
       await new Promise(r => setTimeout(r, 25));
       throw Object.assign(new Error('429 Too Many Requests'), { status: 429 });
@@ -574,15 +574,17 @@ describe('runFallbackLoop: wall-clock retry budget', () => {
       onExhausted,
     }));
 
-    // Attempt 0 alone consumed the budget, but attempt 1 still starts — a
+    // Attempt 0 alone consumed the budget, but attempt 1 still starts - a
     // slow-failing model must never make failover structurally impossible.
-    // Attempt 2 is where the spent budget stops the chain.
-    expect(dispatch).toHaveBeenCalledTimes(2);
+    // Attempt 2 then gets ONE fresh budget window (slow exempt attempts
+    // must not starve every later candidate), and attempt 3 is where the
+    // spent fresh budget stops the chain.
+    expect(dispatch).toHaveBeenCalledTimes(3);
     expect(onExhausted).toHaveBeenCalledTimes(1);
     const [body, info] = onExhausted.mock.calls[0];
     expect(info.timedOut).toBe(true);
     expect(body.message).toContain('retry time budget');
-    expect(info.attempts).toHaveLength(2);
+    expect(info.attempts).toHaveLength(3);
   });
 
   it('budget 0 disables the check', async () => {

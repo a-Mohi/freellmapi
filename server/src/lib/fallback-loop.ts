@@ -277,6 +277,13 @@ export function applyCooldownForError(route: RouteResult, err: any, skipKeys: Se
 // attempt 1 would make failover structurally impossible for exactly the
 // requests that need it (#751). The budget stops attempts >= 2 only.
 // 0 disables the budget entirely.
+//
+// If attempts 0-1 already spent the base budget (two slow failures — e.g.
+// a 60s provider timeout twice over), attempt 2 is granted ONE fresh budget
+// window instead of being refused at the loop-top check: the exempt pairs
+// must not structurally starve every healthy route queued behind them into
+// a timedOut exhaustion. Attempts >= 3 are bounded by the fresh window.
+// Fast failures never trigger the grant (elapsed < budget at attempt 2).
 // Precedence mirrors the response cache: the settings-table value wins when
 // present (runtime-tunable), then the env var, then the default.
 export const DEFAULT_FALLBACK_TIME_BUDGET_MS = 45_000;
@@ -1792,6 +1799,10 @@ async function runFallbackLoopAttempts(hooks: FallbackHooks, trace: RequestTrace
     ? Math.max(0, hooks.attemptSilentMs ?? getAttemptSilentMs())
     : 0;
   const startedAt = Date.now();
+  // Wall-clock origin for budget checks. Reset once at attempt 2 when the
+  // #751-exempt first attempts already spent the base budget (see loop top):
+  // two slow failures must not structurally starve every later candidate.
+  let budgetClockStart = startedAt;
   const attempts: AttemptRecord[] = hooks.attemptLog ?? [];
   const keyOrdinals = new Map<string, number>();
   const keyOrdinal = (route: RouteResult): number => {
@@ -1855,13 +1866,16 @@ async function runFallbackLoopAttempts(hooks: FallbackHooks, trace: RequestTrace
       return;
     }
 
+    // (The fresh budget window for attempt 2 is granted below, only once
+    // route selection actually produced a candidate to try.)
+
     let route: RouteResult;
     try {
       route = hooks.route(attempt);
     } catch (routeErr) {
       // With no candidate to supply an endpoint-specific allowance, retain
       // the original timeout diagnosis when the base budget is already spent.
-      if (attempt > 1 && baseBudgetMs > 0 && Date.now() - startedAt >= baseBudgetMs) {
+      if (attempt > 1 && baseBudgetMs > 0 && Date.now() - budgetClockStart >= baseBudgetMs) {
         onExhausted(
           exhaustedRetryError(lastError, maxRetries, { attempts, timedOut: true, budgetMs: baseBudgetMs }),
           { attempts, timedOut: true },
@@ -1922,9 +1936,21 @@ async function runFallbackLoopAttempts(hooks: FallbackHooks, trace: RequestTrace
     const budgetMs = attempt > 1
       ? getEndpointTimeBudgetMs(baseBudgetMs, route.platform, route.endpointScope)
       : baseBudgetMs;
+    // Fresh budget window for the first non-exempt attempt: if attempts 0-1
+    // (budget-exempt, #751) already consumed the whole budget with slow
+    // failures, attempt 2 would be refused below without ever trying the
+    // healthy routes behind the stalled ones. Grant it one fresh window
+    // (this candidate's endpoint-widened budget); attempts >= 3 are bounded
+    // by it. Only reached when route selection produced a candidate, so a
+    // routing-exhausted chain still renders its own diagnosis above. Fast
+    // failures (elapsed < budget here) never trigger the grant.
+    if (attempt === 2 && budgetMs > 0 && Date.now() - budgetClockStart >= budgetMs) {
+      budgetClockStart = Date.now();
+      console.log(`[FallbackLoop] attempts 0-1 spent the retry budget; granting ${route.platform}/${route.modelId} a fresh ${budgetMs}ms window`);
+    }
     // Attempt 0 and the first retry remain exempt (#751). Routing reserves a
     // lease, so even a candidate rejected here must pass through finally.
-    if (attempt > 1 && budgetMs > 0 && Date.now() - startedAt >= budgetMs) {
+    if (attempt > 1 && budgetMs > 0 && Date.now() - budgetClockStart >= budgetMs) {
       onExhausted(
         exhaustedRetryError(lastError, maxRetries, { attempts, timedOut: true, budgetMs }),
         { attempts, timedOut: true },
@@ -1985,7 +2011,7 @@ async function runFallbackLoopAttempts(hooks: FallbackHooks, trace: RequestTrace
       settleSilentCap();
     };
     if (attempt > 1 && budgetMs > 0 && hooks.abortInFlight) {
-      const remaining = budgetMs - (Date.now() - startedAt);
+      const remaining = budgetMs - (Date.now() - budgetClockStart);
       if (remaining > 0) {
         hedgeTimer = setTimeout(() => {
           hedgeTimer = undefined;
@@ -2012,7 +2038,7 @@ async function runFallbackLoopAttempts(hooks: FallbackHooks, trace: RequestTrace
           silentSettled = true;
           return;
         }
-        const remaining = hedgeTimer ? budgetMs - (Date.now() - startedAt) : Infinity;
+        const remaining = hedgeTimer ? budgetMs - (Date.now() - budgetClockStart) : Infinity;
         if (attemptSilentMs >= remaining) {
           silentSettled = true;
           return;
