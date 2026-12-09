@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// LiveBudgetPanel: the old flat stacked-bar + smartest-first legend, driven
-// by live rate windows instead of monthly tokens. AMD points sit in the
-// reported-balances row; chain-disabled models dim at the end.
+// LiveBudgetPanel overhaul: provider-grouped sections, most-pressured first,
+// one clean row per model with aligned window bars, reported balances in the
+// provider header, no-window models folded into a footnote.
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
@@ -14,7 +14,6 @@ let container: HTMLDivElement
 
 beforeAll(() => {
   (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
-  // jsdom has no ResizeObserver; the legend collapse measurement needs a stub.
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
 })
 beforeEach(() => {
@@ -50,11 +49,13 @@ function render(data: LiveBudgetData) {
   act(() => root.render(<I18nProvider><LiveBudgetPanel data={data} /></I18nProvider>))
 }
 
+const emptyTotals = { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }
+
 describe('LiveBudgetPanel', () => {
-  it('shows AMD daily points in the reported row, with the endpoint models in the flat legend', () => {
+  it('shows AMD daily points in the provider header, model rows inside its section', () => {
     render({
       generatedAtMs: Date.now(),
-      totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 },
+      totals: emptyTotals,
       providers: [provider({
         providerKey: 'custom:https://developer.amd.com.cn/radeon/api/v1',
         platform: 'custom',
@@ -72,53 +73,82 @@ describe('LiveBudgetPanel', () => {
         })],
       })],
     })
-    expect(container.textContent).toContain('developer.amd.com.cn')
-    expect(container.textContent).toContain('$0.57')
-    expect(container.textContent).toContain('$1.00')
-    expect(container.textContent).toContain('daily points')
-    expect(container.textContent).toContain('DeepSeek-V4-Flash')
-    expect(container.textContent).toContain('19/20') // RPM window in the legend line
+    const text = container.textContent!
+    expect(text).toContain('developer.amd.com.cn')
+    expect(text).toContain('$0.57')
+    expect(text).toContain('$1.00')
+    expect(text).toContain('daily points')
+    expect(text).toContain('DeepSeek-V4-Flash')
+    expect(text).toContain('19/20')
   })
 
-  it('sizes the bar by remaining headroom and labels the tightest window', () => {
+  it('orders providers by pressure and models by tightest window', () => {
     render({
       generatedAtMs: Date.now(),
-      totals: { monthlyBudget: 6_000_000, monthlyUsed: 900, monthlyRemaining: 5_999_100 },
+      totals: emptyTotals,
+      providers: [
+        provider({
+          providerKey: 'kilo', platform: 'kilo', label: 'kilo',
+          models: [model({ modelDbId: 3, displayName: 'Calm Model', platform: 'kilo', windows: { ...noWindows(), rpm: win(1, 100) } })],
+        }),
+        provider({
+          models: [
+            model({ modelDbId: 1, displayName: 'GPT-OSS 120B (Groq)', windows: { rpm: win(3, 30), rph: win(5, null), rpd: win(5, 1000), tpm: win(450, 8000), tpd: win(0, null) } }),
+            model({ modelDbId: 2, displayName: 'Nearly Out', intelligenceRank: 2, windows: { ...noWindows(), rpm: win(29, 30) } }),
+          ],
+        }),
+      ],
+    })
+    const text = container.textContent!
+    // Groq (97% pressure) section before Kilo (1%).
+    expect(text.indexOf('Groq')).toBeLessThan(text.indexOf('Kilo'))
+    // Within Groq, the tightest model leads.
+    expect(text.indexOf('Nearly Out')).toBeLessThan(text.indexOf('GPT-OSS 120B (Groq)'))
+    expect(text).toContain('97% of RPM on Nearly Out')
+    expect(text).toContain('3/30')
+    expect(text).toContain('450/8.0K')
+  })
+
+  it('collapses a provider with no pressure and no reported balance until clicked', () => {
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
       providers: [provider({
-        monthly: { budget: 6_000_000, used: 900, remaining: 5_999_100 },
+        providerKey: 'kilo', platform: 'kilo', label: 'kilo',
+        models: [model({ displayName: 'Idle Model', platform: 'kilo', windows: { ...noWindows(), rpm: win(0, 20) } })],
+      })],
+    })
+    expect(container.textContent).not.toContain('Idle Model')
+    const header = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Kilo'))!
+    act(() => header.click())
+    expect(container.textContent).toContain('Idle Model')
+  })
+
+  it('folds models without published windows into a footnote instead of rows', () => {
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
         models: [
-          model({
-            modelDbId: 1, displayName: 'GPT-OSS 120B (Groq)', monthly: { budget: 6_000_000, used: 900, remaining: 5_999_100 },
-            windows: { rpm: win(3, 30), rph: win(5, null), rpd: win(5, 1000), tpm: win(450, 8000), tpd: win(0, null) },
-          }),
-          model({
-            modelDbId: 2, displayName: 'Nearly Out', intelligenceRank: 2,
-            windows: { ...noWindows(), rpm: win(29, 30) },
-          }),
+          model({ modelDbId: 1, displayName: 'Windowed', windows: { ...noWindows(), rpm: win(1, 30) } }),
+          model({ modelDbId: 2, displayName: 'Windowless', intelligenceRank: 2 }),
         ],
       })],
     })
-    expect(container.textContent).toContain('GPT-OSS 120B (Groq)')
-    expect(container.textContent).toContain('3/30') // RPM chip
-    expect(container.textContent).toContain('450/8.0K') // TPM chip
-    expect(container.textContent).toContain('97% of RPM on Nearly Out') // tightest header
-    expect(container.textContent).not.toContain('6.0M') // monthly figures are gone
-    const bar = container.querySelector('.h-3') as HTMLElement
-    const widths = Array.from(bar.children).map(el => parseFloat((el as HTMLElement).style.width))
-    expect(widths).toHaveLength(2)
-    // GPT-OSS has far more headroom fraction left, so its segment dominates.
-    expect(widths[0]!).toBeGreaterThan(widths[1]! * 5)
-    expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(100, 5)
+    const text = container.textContent!
+    expect(text).toContain('Windowed')
+    expect(text).not.toContain('Windowless')
+    expect(text).toContain('+1 with no rate limits')
   })
 
-  it('dims chain-disabled models and sorts them after enabled ones', () => {
+  it('dims chain-disabled models below enabled ones', () => {
     render({
       generatedAtMs: Date.now(),
-      totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 },
+      totals: emptyTotals,
       providers: [provider({
         models: [
           model({ modelDbId: 2, displayName: 'Off Model', enabled: false, intelligenceRank: 1 }),
-          model({ modelDbId: 1, displayName: 'On Model', intelligenceRank: 9 }),
+          model({ modelDbId: 1, displayName: 'On Model', intelligenceRank: 9, windows: { ...noWindows(), rpm: win(1, 30) } }),
         ],
       })],
     })
@@ -128,14 +158,18 @@ describe('LiveBudgetPanel', () => {
     expect(row).toBeTruthy()
   })
 
-  it('counts models with no rate limits in the footnote', () => {
+  it('hides zero-info reported chips ("0 left" with no limit)', () => {
     render({
       generatedAtMs: Date.now(),
-      totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 },
+      totals: emptyTotals,
       providers: [provider({
-        models: [model({ displayName: 'Windowless' })],
+        reported: [{
+          metric: 'requests', limit: null, remaining: 0, resetAt: null,
+          source: 'probe', observedAt: null, notes: 'no quota headers exposed',
+        }],
+        models: [model({ displayName: 'Some Model', windows: { ...noWindows(), rpm: win(1, 30) } })],
       })],
     })
-    expect(container.textContent).toContain('+1 with no rate limits')
+    expect(container.textContent).not.toContain('0 left')
   })
 })

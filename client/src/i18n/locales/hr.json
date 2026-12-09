@@ -228,6 +228,7 @@
     "liveBudgetResetsAt": "resets {time}",
     "liveBudgetObservedAt": "last reported {time}",
     "liveBudgetTightest": "{pct} of {kind} on {name}",
+    "liveBudgetModels": "models",
     "liveBudgetNoWindows": "+{count} with no rate limits",
     "liveBudgetNoWindowsTitle": "These models have no published rate limit, so there is no window to show.",
 

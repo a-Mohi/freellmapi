@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import {
@@ -8,7 +8,6 @@ import {
 import { PLATFORMS } from '@/components/keys/shared'
 import { cn } from '@/lib/utils'
 
-const LEGEND_COLLAPSED_PX = 126
 const WINDOW_ORDER = ['rpm', 'rph', 'rpd', 'tpm', 'tpd'] as const
 type WindowKind = (typeof WINDOW_ORDER)[number]
 
@@ -25,8 +24,6 @@ function agoLabel(ms: number): string {
 function providerName(p: LiveBudgetProvider): string {
   if (p.platform !== 'custom') {
     const known = PLATFORMS.find(pl => pl.value === p.platform)?.label
-    // PLATFORMS labels carry a descriptive parenthetical ('Kilo Gateway (no
-    // key needed)'); the panel wants just the name.
     return known ? known.replace(/\s*\(.*\)\s*$/, '') : p.label
   }
   return p.label
@@ -36,9 +33,25 @@ function money(n: number): string {
   return `$${n.toFixed(2)}`
 }
 
-/** The binding window of one model: the highest used/limit ratio across its
- *  rate windows, or null when the model has no known limit. */
-function tightestWindow(m: LiveBudgetModel): { kind: WindowKind; used: number; limit: number; ratio: number } | null {
+function fmtWindow(kind: WindowKind, n: number): string {
+  if (kind === 'tpm' || kind === 'tpd') {
+    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
+    if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
+  }
+  return String(Math.round(n))
+}
+
+/** Highest used/limit ratio across a model's windows, or 0 when it has none. */
+function pressureOf(m: LiveBudgetModel): number {
+  let best = 0
+  for (const kind of WINDOW_ORDER) {
+    const w = m.windows[kind]
+    if (w.limit != null && w.limit > 0) best = Math.max(best, w.used / w.limit)
+  }
+  return best
+}
+
+function tightestOf(m: LiveBudgetModel): { kind: WindowKind; used: number; limit: number; ratio: number } | null {
   let best: { kind: WindowKind; used: number; limit: number; ratio: number } | null = null
   for (const kind of WINDOW_ORDER) {
     const w = m.windows[kind]
@@ -53,33 +66,15 @@ function hasAnyWindow(m: LiveBudgetModel): boolean {
   return WINDOW_ORDER.some(kind => m.windows[kind].limit != null || m.windows[kind].used > 0)
 }
 
-function fmtWindow(kind: WindowKind, n: number): string {
-  // Token windows read in K/M; request windows as plain counts.
-  if (kind === 'tpm' || kind === 'tpd') {
-    if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-    if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
-  }
-  return String(Math.round(n))
+function pressureColor(ratio: number): string {
+  if (ratio >= 1) return 'bg-red-500'
+  if (ratio >= 0.8) return 'bg-amber-500'
+  if (ratio >= 0.5) return 'bg-yellow-500/80'
+  return 'bg-emerald-500/80'
 }
 
-function WindowChip({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
-  if (w.limit == null && w.used <= 0) return null
-  const ratio = w.limit != null && w.limit > 0 ? w.used / w.limit : null
-  const pressure = ratio === null ? '' : ratio >= 1 ? ' bg-red-500/10 text-red-600 dark:text-red-400 font-medium' : ratio >= 0.8 ? ' bg-amber-500/10 text-amber-600 dark:text-amber-500 font-medium' : ' bg-muted/70'
-  return (
-    <span
-      title={`${kind.toUpperCase()}: ${fmtWindow(kind, w.used)} used${w.limit != null ? ` of ${fmtWindow(kind, w.limit)}` : ''}`}
-      className={`inline-flex shrink-0 items-baseline gap-1 rounded px-1.5 py-px text-[10px] tabular-nums text-muted-foreground${pressure}`}
-    >
-      <span className="font-medium">{kind.toUpperCase()}</span>
-      {fmtWindow(kind, w.used)}{w.limit != null && <span className="opacity-70">/{fmtWindow(kind, w.limit)}</span>}
-    </span>
-  )
-}
-
-/** One provider-reported balance as a chip: AMD's points budget reads
- *  "$0.57 of $1.00 daily points left · resets …", request/token windows as
- *  remaining/limit. */
+/** One provider-reported balance as a compact chip (AMD points, OpenRouter
+ *  credit, provider request windows). */
 function ReportedChip({ r }: { r: LiveBudgetReported }) {
   const { t, locale } = useI18n()
   const isUsd = /usd/i.test(r.notes ?? '') || (r.metric === 'credits' && /points/i.test(r.notes ?? ''))
@@ -129,19 +124,114 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
   )
 }
 
-interface FlatModel extends LiveBudgetModel {
-  providerKey: string
-  providerLabel: string
+/** A reading worth showing: something was actually measured. Drops zero-info
+ *  rows ("0 left" with no limit) that only added noise to the old panel. */
+function meaningfulReported(r: LiveBudgetReported): boolean {
+  if (r.limit != null && r.limit > 0 && r.remaining != null) return true
+  return r.remaining != null && r.remaining > 0
 }
 
-// The live-budget panel, shaped like the old monthly-budget bar (stacked bar
-// over a flat, smartest-first legend) but driven by rate limits: each bar
-// segment is one model's REMAINING headroom in its tightest window (RPM /
-// RPH / RPD / TPM / TPD), so an idle model takes a full share and an exhausted
-// one vanishes; every legend line carries that model's live window counts.
-// Balances providers report themselves (AMD's daily USD points budget,
-// OpenRouter credit) sit in one compact row above the legend. Monthly token
-// totals are deliberately not shown.
+function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
+  if (w.limit == null && w.used <= 0) return null
+  const ratio = w.limit != null && w.limit > 0 ? w.used / w.limit : null
+  return (
+    <span
+      className="inline-flex w-[124px] shrink-0 items-center gap-1.5"
+      title={`${kind.toUpperCase()}: ${fmtWindow(kind, w.used)} used${w.limit != null ? ` of ${fmtWindow(kind, w.limit)}` : ''}`}
+    >
+      <span className="w-7 shrink-0 text-[10px] font-medium tracking-wide text-muted-foreground">{kind.toUpperCase()}</span>
+      <span className="h-1.5 w-8 shrink-0 overflow-hidden rounded-full bg-muted">
+        {ratio !== null && (
+          <span
+            className={cn('block h-full rounded-full', pressureColor(ratio))}
+            style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }}
+          />
+        )}
+      </span>
+      <span className={cn('text-[11px] tabular-nums', ratio !== null && ratio >= 0.8 ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+        {fmtWindow(kind, w.used)}{w.limit != null && <span className="opacity-60">/{fmtWindow(kind, w.limit)}</span>}
+      </span>
+    </span>
+  )
+}
+
+function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
+  const pressure = pressureOf(m)
+  return (
+    <div
+      className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/40 py-1.5 last:border-b-0', !m.enabled && 'opacity-45')}
+      title={m.enabled ? undefined : 'Switched off in the chain'}
+    >
+      <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+      <span className="min-w-0 flex-1 truncate text-xs" title={m.displayName}>{m.displayName}</span>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
+      </span>
+      {pressure >= 0.8 && (
+        <span className={cn('shrink-0 text-[11px] font-medium tabular-nums', pressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
+          {Math.round(pressure * 100)}%
+        </span>
+      )}
+    </div>
+  )
+}
+
+function ProviderSection({ p }: { p: LiveBudgetProvider }) {
+  const { t } = useI18n()
+  const color = platformColor(p.providerKey)
+  const name = providerName(p)
+  const reported = p.reported.filter(meaningfulReported).slice(0, 2)
+  const withWindows = p.models.filter(m => m.enabled && hasAnyWindow(m))
+  const withoutWindows = p.models.filter(m => m.enabled && !hasAnyWindow(m))
+  const offModels = p.models.filter(m => !m.enabled)
+  const maxPressure = withWindows.reduce((mx, m) => Math.max(mx, pressureOf(m)), 0)
+  const [open, setOpen] = useState(() => maxPressure > 0 || reported.length > 0 || offModels.length > 0)
+
+  const sorted = [...withWindows].sort((a, b) => pressureOf(b) - pressureOf(a) || a.intelligenceRank - b.intelligenceRank)
+
+  return (
+    <div className="border-t first:border-t-0">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 py-2.5 text-left"
+      >
+        <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color }} aria-hidden />
+        <span className="text-sm font-medium">{name}</span>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {p.models.filter(m => m.enabled).length} {t('models.liveBudgetModels')}
+        </span>
+        <span className="flex-1" />
+        {reported.map(r => <ReportedChip key={r.metric} r={r} />)}
+        {maxPressure >= 0.8 && (
+          <span className={cn('text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
+            {Math.round(maxPressure * 100)}%
+          </span>
+        )}
+        <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+      </button>
+
+      {open && (
+        <div className="pb-2 pl-[18px]">
+          {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
+          {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
+          {withoutWindows.length > 0 && (
+            <p className="pt-1.5 text-[11px] text-muted-foreground" title={t('models.liveBudgetNoWindowsTitle')}>
+              {t('models.liveBudgetNoWindows', { count: withoutWindows.length })}
+            </p>
+          )}
+          {sorted.length === 0 && offModels.length === 0 && withoutWindows.length > 0 && null}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// The live-budget panel: providers first (most pressured at the top), one
+// clean row per model inside its provider with aligned mini-bars for the
+// rate windows that have published limits. No stacked rainbow bar, no chip
+// spam — pressure is the story, everything else is quiet.
 export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   data: LiveBudgetData
   /** Epoch ms of the last successful fetch, for the freshness line. */
@@ -150,59 +240,31 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   onRefresh?: () => void
 }) {
   const { t } = useI18n()
-  const [expanded, setExpanded] = useState(false)
-  const [collapsible, setCollapsible] = useState(false)
-  const [fullHeight, setFullHeight] = useState<number>()
-  const legendRef = useRef<HTMLDivElement>(null)
 
-  const flat = useMemo<FlatModel[]>(() => {
-    const all = data.providers.flatMap(p =>
-      p.models.map(m => ({ ...m, providerKey: p.providerKey, providerLabel: providerName(p) })))
-    // Enabled first (matching the table), smartest first within each half —
-    // the old legend's order, stable on the server's per-provider sort.
-    const on = all.filter(m => m.enabled).sort((a, b) => a.intelligenceRank - b.intelligenceRank)
-    const off = all.filter(m => !m.enabled).sort((a, b) => a.intelligenceRank - b.intelligenceRank)
-    return [...on, ...off]
+  const providers = useMemo(() => {
+    const rows = data.providers.map(p => {
+      const maxPressure = p.models.filter(m => m.enabled).reduce((mx, m) => Math.max(mx, pressureOf(m)), 0)
+      const hasReported = p.reported.some(meaningfulReported)
+      return { p, maxPressure, hasReported }
+    })
+    rows.sort((a, b) =>
+      b.maxPressure - a.maxPressure
+      || Number(b.hasReported) - Number(a.hasReported)
+      || providerName(a.p).localeCompare(providerName(b.p)))
+    return rows.map(r => r.p)
   }, [data])
 
-  useEffect(() => {
-    const el = legendRef.current
-    if (!el) return
-    const check = () => {
-      setFullHeight(el.scrollHeight)
-      setCollapsible(el.scrollHeight > LEGEND_COLLAPSED_PX + 1)
-    }
-    check()
-    const ro = new ResizeObserver(check)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [flat.length])
-
-  // Bar segments: enabled models with a known window, sized by remaining
-  // headroom fraction in their tightest window.
-  const segments = useMemo(() => {
-    const rows = flat
-      .filter(m => m.enabled)
-      .map(m => ({ m, tight: tightestWindow(m) }))
-      .filter((r): r is { m: FlatModel; tight: NonNullable<ReturnType<typeof tightestWindow>> } => r.tight !== null)
-      .map(r => ({ ...r, headroom: Math.max(0, 1 - r.tight.ratio) }))
-    const total = rows.reduce((s, r) => s + r.headroom, 0)
-    return { rows, total }
-  }, [flat])
-
-  const tightestOverall = useMemo(() => {
-    let best: { m: FlatModel; tight: NonNullable<ReturnType<typeof tightestWindow>> } | null = null
-    for (const m of flat) {
-      if (!m.enabled) continue
-      const tight = tightestWindow(m)
-      if (tight && (!best || tight.ratio > best.tight.ratio)) best = { m, tight }
+  const tightest = useMemo(() => {
+    let best: { m: LiveBudgetModel; tight: NonNullable<ReturnType<typeof tightestOf>>; provider: LiveBudgetProvider } | null = null
+    for (const p of data.providers) {
+      for (const m of p.models) {
+        if (!m.enabled) continue
+        const tight = tightestOf(m)
+        if (tight && (!best || tight.ratio > best.tight.ratio)) best = { m, tight, provider: p }
+      }
     }
     return best
-  }, [flat])
-
-  const withWindows = flat.filter(hasAnyWindow).length
-  const withoutWindows = flat.length - withWindows
-  const reportedProviders = data.providers.filter(p => p.reported.length > 0)
+  }, [data])
 
   return (
     <section className="rounded-3xl border bg-card p-5">
@@ -217,18 +279,18 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {tightestOverall && tightestOverall.tight.ratio > 0 && (
+          {tightest && tightest.tight.ratio > 0 && (
             <span
               className={cn(
                 'text-xs tabular-nums',
-                tightestOverall.tight.ratio >= 1 ? 'text-red-600 dark:text-red-400' : tightestOverall.tight.ratio >= 0.8 ? 'text-amber-600 dark:text-amber-500' : 'text-muted-foreground',
+                tightest.tight.ratio >= 1 ? 'text-red-600 dark:text-red-400' : tightest.tight.ratio >= 0.8 ? 'text-amber-600 dark:text-amber-500' : 'text-muted-foreground',
               )}
-              title={tightestOverall.m.displayName}
+              title={tightest.m.displayName}
             >
               {t('models.liveBudgetTightest', {
-                pct: `${Math.round(tightestOverall.tight.ratio * 100)}%`,
-                kind: tightestOverall.tight.kind.toUpperCase(),
-                name: tightestOverall.m.displayName,
+                pct: `${Math.round(tightest.tight.ratio * 100)}%`,
+                kind: tightest.tight.kind.toUpperCase(),
+                name: tightest.m.displayName,
               })}
             </span>
           )}
@@ -246,82 +308,13 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         </div>
       </div>
 
-      {/* Stacked bar: one segment per enabled model, width = its remaining
-          headroom in its tightest rate window. */}
-      {segments.rows.length > 0 && (
-        <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border/40">
-          {segments.total > 0 && segments.rows.map(({ m, tight, headroom }) => (
-            <div
-              key={m.modelDbId}
-              title={`${m.displayName} (${m.providerLabel}): ${tight.kind.toUpperCase()} ${fmtWindow(tight.kind, tight.used)}/${fmtWindow(tight.kind, tight.limit)} used`}
-              className={cn('h-full', headroom <= 0 && 'opacity-0')}
-              style={{
-                width: `${(headroom / segments.total) * 100}%`,
-                backgroundColor: platformColor(m.providerKey),
-              }}
-            />
-          ))}
-        </div>
-      )}
-
       <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
         {t('models.liveBudgetHint')}
       </p>
 
-      {reportedProviders.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {reportedProviders.map(p => (
-            <span key={p.providerKey} className="inline-flex flex-wrap items-center gap-1.5">
-              <span className="size-2 rounded-sm" style={{ backgroundColor: platformColor(p.providerKey) }} aria-hidden />
-              <span className="text-xs font-medium">{providerName(p)}</span>
-              {p.reported.map(r => <ReportedChip key={r.metric} r={r} />)}
-            </span>
-          ))}
-          <span className="text-[10px] text-muted-foreground">{t('models.liveBudgetReportedByProvider')}</span>
-        </div>
-      )}
-
-      <div
-        ref={legendRef}
-        className="mt-3 overflow-hidden transition-[max-height] duration-300 ease-in-out"
-        style={collapsible ? { maxHeight: expanded ? fullHeight : LEGEND_COLLAPSED_PX } : undefined}
-      >
-        <div className="grid grid-cols-1 gap-x-5 gap-y-1.5 text-xs sm:grid-cols-2 lg:grid-cols-3">
-          {flat.map(m => (
-            <div
-              key={m.modelDbId}
-              className={cn('flex min-w-0 items-center gap-2', !m.enabled && 'opacity-45')}
-              title={m.enabled ? `${m.displayName} (${m.providerLabel})` : 'Switched off in the chain'}
-            >
-              <span
-                className="size-2.5 shrink-0 rounded-sm"
-                style={{ backgroundColor: platformColor(m.providerKey) }}
-              />
-              <span className="min-w-0 truncate">{m.displayName}</span>
-              <span className="flex-1" />
-              <span className="flex shrink-0 flex-wrap justify-end gap-1">
-                {WINDOW_ORDER.map(kind => <WindowChip key={kind} kind={kind} w={m.windows[kind]} />)}
-              </span>
-            </div>
-          ))}
-        </div>
+      <div className="mt-2">
+        {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
       </div>
-
-      {withoutWindows > 0 && (
-        <p className="mt-1.5 text-xs text-muted-foreground" title={t('models.liveBudgetNoWindowsTitle')}>
-          {t('models.liveBudgetNoWindows', { count: withoutWindows })}
-        </p>
-      )}
-
-      {collapsible && (
-        <button
-          onClick={() => setExpanded(e => !e)}
-          className="mt-2 flex w-full items-center justify-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          {expanded ? t('models.showLess') : t('models.showAllModels', { count: flat.length })}
-          <ChevronDown className={`size-3.5 transition-transform duration-300 ${expanded ? 'rotate-180' : ''}`} />
-        </button>
-      )}
     </section>
   )
 }
