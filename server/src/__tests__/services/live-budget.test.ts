@@ -223,6 +223,20 @@ describe('getLiveBudget', () => {
     }
   });
 
+  it('meters the NVIDIA endpoint pool per minute without a per-model rpm limit', () => {
+    const now = Date.now();
+    const nvKey = addKey('custom', 'https://integrate.api.nvidia.com/v1', 'integrate.api.nvidia.com');
+    const nvModel = addModel('custom', 'acme/big-model', { rank: 1, endpointScope: 'https://integrate.api.nvidia.com/v1' });
+    addRequest('custom', 'acme/big-model', nvModel, now - 10 * 1000, { keyId: nvKey });
+    addRequest('custom', 'acme/big-model', nvModel, now - 70 * 1000, { keyId: nvKey }); // outside the minute
+
+    const live = getLiveBudget(now);
+    const nv = live.providers.find(p => p.endpointScope === 'https://integrate.api.nvidia.com/v1')!;
+    expect(nv.poolUsage).toMatchObject({ used: 1, limit: 40, window: 'minute', exhausted: false });
+    // Display-only: the model itself carries no rpm limit (no routing gate).
+    expect(nv.models[0]!.windows.rpm.limit).toBeNull();
+  });
+
   it('lists chain-disabled models dimmed but out of the totals', () => {
     const now = Date.now();
     addKey('groq', null);

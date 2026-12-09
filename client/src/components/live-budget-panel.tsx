@@ -221,7 +221,7 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
               p.poolUsage.exhausted ? 'bg-rose-500/10 font-medium text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
             )}
           >
-            {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : t('models.liveBudgetTodayUtc')}
+            {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : p.poolUsage.window === 'minute' ? t('models.liveBudgetThisMinute') : t('models.liveBudgetTodayUtc')}
             {p.poolUsage.exhausted && ` · ${t('models.liveBudgetPoolExhausted')}`}
           </span>
         )}
@@ -238,11 +238,16 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
         <div className="pb-2 pl-[18px]">
           {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
           {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
-          {withoutWindows.length > 0 && (
+          {withoutWindows.length > 0 && (p.poolUsage ? (
+            // Pool-metered providers (Kilo/NVIDIA): list the models by name
+            // even though they carry no per-model windows — the pool chip in
+            // the header is their limit, per-model rows stay clean.
+            withoutWindows.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)
+          ) : (
             <p className="pt-1.5 text-[11px] text-muted-foreground" title={t('models.liveBudgetNoWindowsTitle')}>
               {t('models.liveBudgetNoWindows', { count: withoutWindows.length })}
             </p>
-          )}
+          ))}
           {sorted.length === 0 && offModels.length === 0 && withoutWindows.length > 0 && null}
         </div>
       )}

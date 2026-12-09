@@ -71,7 +71,7 @@ export interface LiveBudgetReported {
 export interface LiveBudgetPoolUsage {
   used: number;
   limit: number;
-  window: 'hour' | 'day';
+  window: 'minute' | 'hour' | 'day';
   exhausted: boolean;
 }
 
@@ -340,6 +340,16 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
   const orCapRaw = Number(process.env.OPENROUTER_FREE_DAILY_CAP);
   const orCap = Number.isFinite(orCapRaw) && orCapRaw > 0 ? Math.floor(orCapRaw) : 50;
   const orPoolBenched = [...cooldownByModel.entries()].some(([k]) => k.startsWith('openrouter:') && k.endsWith(':free'));
+  // NVIDIA NIM free tier: 40 requests/minute. Display-only meter (counted
+  // across the endpoint's models): deliberately NOT recorded as per-model
+  // rpm_limit, which the router enforces — the operator asked for the limit
+  // shown in the panel without it becoming a routing bottleneck.
+  const nvidiaPoolUsed = (db.prepare(`
+    SELECT COUNT(*) AS c FROM requests r
+    JOIN models m ON m.id = r.model_db_id
+     WHERE m.endpoint_scope = 'https://integrate.api.nvidia.com/v1'
+       AND r.status IN ('success', 'error') AND r.created_at >= ?
+  `).get(sqliteUtc(now - MINUTE_MS)) as { c: number }).c;
 
   // ── Monthly budgets: identical math to /token-usage ──
   const modelsForProvider = (m: ModelRow): ProviderInfo | undefined => {
@@ -408,7 +418,9 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
           ? { used: kiloPoolUsed, limit: 200, window: 'hour', exhausted: kiloPoolUsed >= 200 }
           : info.platform === 'openrouter'
             ? { used: orPoolUsed, limit: orCap, window: 'day', exhausted: orPoolUsed >= orCap || orPoolBenched }
-            : undefined,
+            : info.endpointScope === 'https://integrate.api.nvidia.com/v1'
+              ? { used: nvidiaPoolUsed, limit: 40, window: 'minute', exhausted: nvidiaPoolUsed >= 40 }
+              : undefined,
         models: [],
       };
       providers.set(info.providerKey, p);

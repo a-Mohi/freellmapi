@@ -230,6 +230,7 @@
     "liveBudgetTightest": "{pct} of {kind} on {name}",
     "liveBudgetModels": "models",
     "liveBudgetThisHour": "this hour",
+    "liveBudgetThisMinute": "this minute",
     "liveBudgetTodayUtc": "today UTC",
     "liveBudgetPoolExhausted": "exhausted",
     "liveBudgetPausedUntil": "Paused until {time}",

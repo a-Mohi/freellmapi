@@ -187,7 +187,7 @@ export interface LiveBudgetReported {
 export interface LiveBudgetPoolUsage {
   used: number
   limit: number
-  window: 'hour' | 'day'
+  window: 'minute' | 'hour' | 'day'
   exhausted: boolean
 }
 
