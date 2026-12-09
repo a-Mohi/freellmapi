@@ -92,6 +92,26 @@ describe('parseModelCatalog tolerance (#488)', () => {
     });
   });
 
+  it('marks an AMD-style decision output model, even with image input', () => {
+    const [m] = parseModelCatalog({
+      data: [
+        {
+          id: 'Clef',
+          context_length: 0,
+          architecture: {
+            input_modalities: ['text', 'image'],
+            output_modalities: ['decision'],
+            modality: 'text+image->decision',
+          },
+          pricing: { prompt: '3.5e-8', completion: '0', input_cache_read: null },
+        },
+      ],
+    });
+    expect(m?.decision).toBe(true);
+    expect(m?.vision).toBe(true);
+    expect(m?.isFree).toBe(false);
+  });
+
   it('calls an OpenRouter zero-priced model free rather than "$0" (#685)', () => {
     const [m] = parseModelCatalog({
       data: [

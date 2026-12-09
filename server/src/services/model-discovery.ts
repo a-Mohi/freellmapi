@@ -58,6 +58,12 @@ export interface DiscoveredModel {
   isFree?: boolean;
   /** True when the upstream advertises image input (modalities/vision). */
   vision?: boolean;
+  /** True when the upstream advertises decision as an OUTPUT modality
+   *  (e.g. AMD's Clef/d3: architecture.output_modalities = ["decision"]).
+   *  Such models answer /systemone or /decide, not chat completions, even
+   *  though their input modalities may include image/text. Chat registration
+   *  paths must skip them; decision discovery registers them separately. */
+  decision?: boolean;
   /** Present only when the model is discernibly NOT a chat model (#1051). */
   kind?: DiscoveredModelKind;
 }
@@ -256,6 +262,38 @@ function visionOf(record: Record<string, unknown>): boolean | undefined {
   return architecture ? modalityVision(architecture) : undefined;
 }
 
+const OUTPUT_MODALITY_KEYS = ['output_modalities', 'outputModalities', 'output_modality', 'outputModality'] as const;
+
+function modalityHasDecision(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.some(m => /(^|[^a-z])decisions?([^a-z]|$)/.test(String(m).toLowerCase()));
+  }
+  if (typeof value === 'string') {
+    const output = value.toLowerCase().split('->').pop() ?? value.toLowerCase();
+    return /(^|[^a-z])decisions?([^a-z]|$)/.test(output);
+  }
+  return false;
+}
+
+/** True when the upstream advertises decision as an OUTPUT modality. AMD and
+ *  OpenRouter-style catalogues nest this under `architecture`; flatter relays
+ *  put `output_modalities` (or a "text->decision" modality string) at the top. */
+function decisionOutputOf(record: Record<string, unknown>): boolean {
+  for (const key of OUTPUT_MODALITY_KEYS) {
+    if (modalityHasDecision(record[key])) return true;
+  }
+  const architecture = asRecord(record['architecture']);
+  if (architecture) {
+    for (const key of OUTPUT_MODALITY_KEYS) {
+      if (modalityHasDecision(architecture[key])) return true;
+    }
+    // One-level string form, e.g. architecture.modality = "text+image->decision".
+    if (modalityHasDecision(architecture['modality'])) return true;
+  }
+  // Top-level combined modality string: only the part after "->" is output.
+  return modalityHasDecision(record['modality']);
+}
+
 /** Vision read off the model id, for upstreams that advertise no modality
  *  metadata whatsoever (#1051). Returns true or undefined and never false: a
  *  missing marker is not evidence that a model lacks vision, and a false here
@@ -325,6 +363,15 @@ const KIND_METADATA_VALUES: ReadonlyArray<readonly [DiscoveredModelKind, RegExp]
   ['image', /(text-?to-?image|image-?generation|diffusion|^images?$)/],
 ];
 
+/** Explicit parameter count encoded in an id ("...-27B", "bolt-e4b"), in
+ *  billions, or null when the id does not say. The largest such number wins, so
+ *  "550B-A55B" reads as the 550B total, not the 55B active slice. */
+export function explicitParamBillion(id: string): number | null {
+  const matches = id.toLowerCase().match(/(\d+(?:\.\d+)?)b/g);
+  if (!matches?.length) return null;
+  return Math.max(...matches.map(m => parseFloat(m)));
+}
+
 /** The model's kind read off its id, for upstreams that advertise no usable
  *  type metadata (#1051). Returns a kind or undefined and never 'chat': absence
  *  of a marker is not evidence of anything, and chat stays the default. */
@@ -381,6 +428,7 @@ function toDiscovered(entry: unknown): DiscoveredModel | null {
   // `??` not `||`: an upstream that explicitly says false keeps saying false.
   const vision = visionOf(record) ?? visionFromId(id);
   if (vision !== undefined) model.vision = vision;
+  if (decisionOutputOf(record)) model.decision = true;
   // Metadata wins over the id; a vision verdict wins over both — a VL model is
   // a chat model that sees, not a media model (#1051).
   if (vision !== true) {

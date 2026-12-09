@@ -160,6 +160,19 @@ describe('custom model sync', () => {
     expect(startCustomModelSync(getDb(), { every: vi.fn(), after: vi.fn() } as never)).toBeNull();
   });
 
+  it('schedules only the interval pass (boot fetching is the provider watch)', () => {
+    process.env.CUSTOM_MODEL_SYNC_INTERVAL_MS = '3600000';
+    const cancelEvery = vi.fn();
+    const after = vi.fn(() => vi.fn());
+    const every = vi.fn(() => cancelEvery);
+    const stop = startCustomModelSync(getDb(), { every, after } as never);
+    expect(after).not.toHaveBeenCalled();
+    expect(every).toHaveBeenCalledOnce();
+    expect(every.mock.calls[0]![0]).toBe(3600000);
+    stop?.();
+    expect(cancelEvery).toHaveBeenCalledOnce();
+  });
+
   it('parses free patterns from env', () => {
     const prev = process.env.CUSTOM_MODEL_SYNC_FREE_PATTERNS;
     delete process.env.CUSTOM_MODEL_SYNC_FREE_PATTERNS;
@@ -261,5 +274,31 @@ describe('custom model sync', () => {
     expect(result.added).toBe(1);
     expect(result.nonChatSkipped).toBe(4);
     expect(customModelIds()).toEqual(['glm-chat-mini']);
+  });
+
+  it('never registers decision models as chat, and preserves discovered context', async () => {
+    const baseUrl = 'http://localhost:9999';
+    const scope = endpointScopeForBaseUrl(baseUrl);
+    addCustomEndpoint(baseUrl);
+    getDb().prepare(`
+      INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, endpoint_scope, source, decision_format)
+      VALUES ('custom', 'Clef', 'Clef', 'decision', 1, 1, 'test', ?, 'user', 'systemone')
+    `).run(scope);
+    (discoverEndpointModels as unknown as ReturnType<typeof vi.fn>).mockResolvedValue([
+      { id: 'Clef', ownedBy: null, contextWindow: 262144, vision: true },
+      { id: 'vendor-decider', ownedBy: null, contextWindow: 262144, decision: true },
+      { id: 'whisper-1', ownedBy: null },
+      { id: 'DeepSeek-V4-Flash', ownedBy: null, contextWindow: 1048576, vision: true },
+    ]);
+
+    const result = await runCustomModelSync(getDb());
+
+    expect(result.decisionSkipped).toBe(2);
+    expect(result.nonChatSkipped).toBe(1);
+    expect(result.added).toBe(1);
+    expect(customModelIds()).toEqual(['DeepSeek-V4-Flash']);
+    const row = getDb().prepare("SELECT context_window, supports_vision FROM models WHERE model_id = 'DeepSeek-V4-Flash'").get() as { context_window: number; supports_vision: number };
+    expect(row.context_window).toBe(1048576);
+    expect(row.supports_vision).toBe(1);
   });
 });

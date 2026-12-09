@@ -7,6 +7,8 @@ import {
   providerModelWatchIntervalMs,
 } from '../../services/provider-model-watch.js';
 import { discoverProviderModels } from '../../services/model-discovery.js';
+import { recordCustomModelTombstone } from '../../services/custom-model-tombstone.js';
+import { endpointScopeForBaseUrl } from '../../lib/endpoint-scope.js';
 
 // The watch talks to the outside world only through discoverProviderModels;
 // stub it so each test controls what a provider "serves" today.
@@ -158,6 +160,53 @@ describe('provider model watch', () => {
     expect(listWatchedModels(getDb(), { includeGone: true }).length).toBe(1);
   });
 
+  it('scans every custom endpoint separately and auto-adds its eligible chat models with context', async () => {
+    const amd = 'https://developer.amd.com.cn/radeon/api/v1';
+    const tokenlab = 'https://api.tokenlab.amd.com/v1';
+    addCustomKey(amd);
+    addCustomKey(tokenlab);
+    discover.mockImplementation(async (_provider: unknown, _key: string, label: string) => {
+      if (label === amd) return [{ id: 'DeepSeek-V4-Flash', ownedBy: null, contextWindow: 1048576, isFree: false, priceNote: '$0.14/M in' }];
+      if (label === tokenlab) return [{ id: 'Qwen3.8-27B', ownedBy: null, contextWindow: 262144 }];
+      return [];
+    });
+
+    const result = await runProviderModelWatch(getDb());
+
+    expect(result.platforms).toBe(2);
+    expect(result.added).toBe(2);
+    expect(result.failures).toEqual([]);
+    const rows = getDb().prepare("SELECT model_id, endpoint_scope, context_window FROM models WHERE platform='custom' ORDER BY endpoint_scope").all() as { model_id: string; endpoint_scope: string; context_window: number }[];
+    expect(rows.map(r => r.model_id)).toEqual(['Qwen3.8-27B', 'DeepSeek-V4-Flash']);
+    expect(rows.find(r => r.model_id === 'DeepSeek-V4-Flash')?.context_window).toBe(1048576);
+  });
+
+  it('never auto-adds decision, tombstoned, tiny-context, or known sub-27B custom models', async () => {
+    const base = 'https://relay.example';
+    const scope = endpointScopeForBaseUrl(base);
+    addCustomKey(base);
+    getDb().prepare(`
+      INSERT INTO media_models (platform, model_id, display_name, modality, priority, enabled, quota_label, endpoint_scope, source, decision_format)
+      VALUES ('custom', 'Clef', 'Clef', 'decision', 1, 1, 'test', ?, 'user', 'systemone')
+    `).run(scope);
+    recordCustomModelTombstone(getDb(), scope, 'deleted-model');
+    discover.mockResolvedValue([
+      { id: 'Clef', ownedBy: null, contextWindow: 262144, isFree: false },
+      { id: 'new-decider', ownedBy: null, contextWindow: 262144, isFree: false, decision: true },
+      { id: 'deleted-model', ownedBy: null, contextWindow: 262144, isFree: false },
+      { id: 'MiniCPM5-2B', ownedBy: null, contextWindow: 262144, isFree: true },
+      { id: 'tiny-context', ownedBy: null, contextWindow: 32000, isFree: true },
+      { id: 'good-chat', ownedBy: null, contextWindow: 262144, isFree: false },
+    ]);
+
+    const result = await runProviderModelWatch(getDb());
+
+    expect(result.added).toBe(1);
+    expect(registeredIds()).toEqual(['good-chat']);
+    expect(listWatchedModels(getDb()).map(m => m.modelId)).not.toContain('Clef');
+    expect(listWatchedModels(getDb()).map(m => m.modelId)).not.toContain('new-decider');
+  });
+
   it('a failing provider does not stop the others and clears nothing', async () => {
     addBuiltinKey('groq');
     addBuiltinKey('mistral');
@@ -167,7 +216,7 @@ describe('provider model watch', () => {
 
     const result = await runProviderModelWatch(getDb());
 
-    expect(result.failures.some(f => f.error === 'boom')).toBe(true);
+    expect(result.failures.some(f => f.error.includes('boom'))).toBe(true);
     expect(listWatchedModels(getDb()).map(m => m.modelId)).toEqual(['m1']);
   });
 
@@ -183,14 +232,23 @@ describe('provider model watch', () => {
   it('registers a scheduler job and honours an explicit interval', () => {
     process.env.PROVIDER_MODEL_WATCH_INTERVAL_MS = '60000';
     expect(providerModelWatchIntervalMs()).toBe(60000);
-    const every = vi.fn(() => () => {});
-    const stop = startProviderModelWatch(getDb(), { every } as never);
+    const cancelBoot = vi.fn();
+    const cancelEvery = vi.fn();
+    const after = vi.fn(() => cancelBoot);
+    const every = vi.fn(() => cancelEvery);
+    const stop = startProviderModelWatch(getDb(), { every, after } as never);
+    expect(after).toHaveBeenCalledOnce();
+    expect(after.mock.calls[0]![0]).toBe(30000);
     expect(every).toHaveBeenCalledOnce();
+    expect(every.mock.calls[0]![0]).toBe(60000);
     expect(typeof stop).toBe('function');
+    stop?.();
+    expect(cancelBoot).toHaveBeenCalledOnce();
+    expect(cancelEvery).toHaveBeenCalledOnce();
   });
 
   it('returns null from the scheduler when disabled', () => {
     process.env.PROVIDER_MODEL_WATCH = 'off';
-    expect(startProviderModelWatch(getDb(), { every: vi.fn() } as never)).toBeNull();
+    expect(startProviderModelWatch(getDb(), { every: vi.fn(), after: vi.fn() } as never)).toBeNull();
   });
 });

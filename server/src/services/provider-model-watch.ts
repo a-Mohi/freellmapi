@@ -5,33 +5,27 @@ import { OpenAICompatProvider } from '../providers/openai-compat.js';
 import { decrypt } from '../lib/crypto.js';
 import { decryptProxyUrl } from '../lib/key-proxy.js';
 import { withKeyProxy } from '../lib/proxy.js';
-import { discoverProviderModels, classifyModelId, type DiscoveredModel } from './model-discovery.js';
+import { discoverProviderModels, classifyModelId, explicitParamBillion, type DiscoveredModel } from './model-discovery.js';
+import { isCatalogueExcludedModelId } from './custom-model-sync.js';
 import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
 import { registerDiscoveredModels } from './builtin-model-discovery.js';
 import { registerCustomModels } from './custom-model-register.js';
+import { isCustomModelTombstoned } from './custom-model-tombstone.js';
 
-// ── Provider model watch: notify-only discovery (#custom fork feature) ───────
+// ── Provider model watch: discovery + eligible auto-add (#custom fork) ──────
 //
 // Operators want to know when a provider they already have a key for starts
-// serving a model the local catalog does not carry yet — without the router
-// silently registering it. That is exactly what this pass does, and ONLY that:
+// serving a model the local catalog does not carry yet. This pass asks each
+// enabled endpoint's own /models with the operator's own key (the same call
+// health checks and custom-endpoint discovery already make). It never reads,
+// waits on, or bypasses the signed catalog or its Premium live feed.
 //
-//  - It asks each ENABLED, credentialed provider's own /models with the
-//    operator's own key (the same call health checks and custom-endpoint
-//    discovery already make). It never reads, waits on, or bypasses the signed
-//    catalog or its Premium live feed.
-//  - It NEVER writes to `models`, `fallback_config` or any routing table. The
-//    only row it touches is a `provider_model_watch` observation, so a request
-//    can never be routed to a model this pass merely saw.
-//  - "New" means: present in the provider's /models response, absent from the
-//    local `models` table for that (platform, endpoint_scope). Once the catalog
-//    (or a manual add) registers the model, the next pass naturally drops it
-//    from the list.
-//  - One failing platform is logged and skipped; the others still run.
-//
-// Registration stays a deliberate operator action: the dashboard (or the
-// existing Fetch models / Add custom model flows) is where a seen model becomes
-// a routable one.
+// Observations land in `provider_model_watch`. Eligible models are registered
+// and enabled through the shared registration helpers: built-ins only when the
+// upstream explicitly marks them free; custom endpoints under the
+// operator-configured trust model (known >=128K context, or explicitly free),
+// always excluding decisions, media kinds, tombstoned ids, and the operator's
+// exclusion list. One failing endpoint is logged and skipped; the others run.
 
 /** Default: every 6 hours — often enough to notice a launch the same day,
  *  gentle enough not to hammer free-tier /models endpoints. */
@@ -91,13 +85,11 @@ export function autoAddEnabled(): boolean {
 }
 
 /** Models the auto-add must NEVER register, regardless of the provider marking
- *  them free. These are families the operator removed from the catalogue on
- *  purpose (Gemma, robotics, tiny toys) — re-adding them every pass silently
- *  undid that cleanup. Extend via PROVIDER_MODEL_WATCH_EXCLUDE (comma-separated
- *  regex fragments) in addition to this base list. */
-const AUTO_ADD_EXCLUDE_BASE = /\bgemma\b|\brobotics\b/i;
+ *  them free. The base catalogue exclusions live with the custom sync (so both
+ *  fetch paths honour them); PROVIDER_MODEL_WATCH_EXCLUDE adds comma-separated
+ *  regex fragments on top. */
 export function autoAddExcluded(id: string): boolean {
-  if (AUTO_ADD_EXCLUDE_BASE.test(id)) return true;
+  if (isCatalogueExcludedModelId(id)) return true;
   const extra = process.env.PROVIDER_MODEL_WATCH_EXCLUDE?.trim();
   if (extra) {
     for (const frag of extra.split(',').map(s => s.trim()).filter(Boolean)) {
@@ -207,7 +199,7 @@ function registeredIds(db: Db, platform: string, endpointScope: string): Set<str
 }
 
 /**
- * Register confirmed-free discovered models for one platform/scope as ENABLED
+ * Register eligible discovered models for one platform/scope as ENABLED
  * routers (auto-add). Reuses the existing registration paths:
  *  - custom endpoints go through registerCustomModels (binds to the endpoint key,
  *    inserts enabled, adds to chain + profiles);
@@ -227,7 +219,8 @@ function registerFreeModels(
     const entries = models.map(m => ({
       modelId: m.id,
       displayName: null,
-      supportsVision: m.vision === true,
+      supportsVision: m.vision,
+      contextWindow: m.contextWindow ?? null,
     }));
     const res = registerCustomModels(db, key.base_url, undefined, undefined, key.id, entries);
     return res.registered.filter(r => r.created).length;
@@ -237,8 +230,18 @@ function registerFreeModels(
   return res.created.length;
 }
 
-/** One notify-only pass. Never routes, never registers, never deletes. */
-export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
+let watchInFlight: Promise<WatchPassResult> | null = null;
+
+/** Run one watch pass, sharing an already-running pass instead of scanning
+ *  every provider twice when boot, the interval and a manual "Check now"
+ *  collide. */
+export function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
+  if (watchInFlight) return watchInFlight;
+  watchInFlight = runProviderModelWatchOnce(db).finally(() => { watchInFlight = null; });
+  return watchInFlight;
+}
+
+async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
   const result: WatchPassResult = { platforms: 0, unseen: 0, new: 0, cleared: 0, added: 0, failures: [] };
   if (!providerModelWatchEnabled()) return result;
 
@@ -265,14 +268,19 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
     'SELECT 1 FROM provider_model_watch WHERE platform = ? AND model_id = ? AND endpoint_scope = ?',
   );
 
-  // Only the newest key per platform is used to read /models: the list is a
-  // property of the endpoint, not of a particular credential, and one call per
-  // platform is enough to notify. A key that fails falls through to the next.
-  const byPlatform = new Map<string, KeyRow[]>();
+  // Group keys into "endpoints": a built-in platform is one endpoint (its newest
+  // key is enough for /models); each custom base_url is its OWN endpoint, so
+  // several custom providers (AMD, tokenlab, gonkabroker…) are each scanned —
+  // grouping them all under platform 'custom' and keeping one key silently
+  // skipped every endpoint but the last (#bug: AMD chat models never seen).
+  const byEndpoint = new Map<string, { platform: string; keys: KeyRow[] }>();
   for (const key of keys) {
-    const list = byPlatform.get(key.platform) ?? [];
-    list.push(key);
-    byPlatform.set(key.platform, list);
+    const id = key.platform === 'custom'
+      ? `custom::${endpointScopeForBaseUrl(key.base_url)}`
+      : key.platform;
+    const grp = byEndpoint.get(id) ?? { platform: key.platform, keys: [] };
+    grp.keys.push(key);
+    byEndpoint.set(id, grp);
   }
 
   const seenNow = new Set<string>(); // `${platform}\u0000${scope}\u0000${modelId}`
@@ -280,7 +288,7 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
   // stale observations cleared — a transient failure must not wipe the list.
   const reached = new Set<string>();
 
-  for (const [platform, platformKeys] of byPlatform) {
+  for (const [, { platform, keys: platformKeys }] of byEndpoint) {
     let discovered: DiscoveredModel[] | null = null;
     let usedKey: KeyRow | undefined;
     for (const key of platformKeys) {
@@ -289,25 +297,31 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
         if (discovered !== null) { usedKey = key; break; }
       } catch (err: any) {
         const message = err?.message ?? String(err);
-        result.failures.push({ platform, error: message });
-        console.error(`[provider-model-watch] ${platform}: ${message}`);
+        const where = platform === 'custom' && key.base_url ? key.base_url : platform;
+        result.failures.push({ platform, error: `${where}: ${message}` });
+        console.error(`[provider-model-watch] ${where}: ${message}`);
       }
     }
     if (discovered === null || !usedKey) continue;
-    reached.add(platform);
 
     // The scope is a property of the endpoint the list came from: '' for a
     // built-in platform, the base_url's scope for a custom endpoint.
     const scope = platform === 'custom' && usedKey.base_url
       ? endpointScopeForBaseUrl(usedKey.base_url)
       : '';
+    reached.add(`${platform}\u0000${scope}`);
     const registered = registeredIds(db, platform, scope);
+    const decisionIds = new Set(
+      (db.prepare("SELECT model_id FROM media_models WHERE platform = ? AND modality = 'decision' AND endpoint_scope = ?")
+        .all(platform, scope) as { model_id: string }[])
+        .map(r => r.model_id),
+    );
     result.platforms += 1;
 
-    // Confirmed-free chat models this pass should REGISTER (auto-add). Only the
-    // provider explicitly marking a model free qualifies — a model with no price
-    // or a plainly paid one is left as a notification, never auto-enabled,
-    // because enabling a paid model would spend real money.
+    // Chat models this pass should REGISTER (auto-add). Built-in marketplace
+    // providers only qualify when explicitly marked free; custom endpoints use
+    // the operator-configured trust model described at the eligibility check
+    // below. Paid/unknown built-in models stay notification-only.
     const toAdd: DiscoveredModel[] = [];
 
     for (const model of discovered) {
@@ -317,6 +331,9 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
       // fallback for upstreams (Kilo) that ship bare ids with no kind and that
       // the parser may otherwise miss (e.g. lyria music models).
       if (model.kind !== undefined || classifyModelId(model.id) !== undefined) continue;
+      // Decision models are not chat candidates, advertised or already squatting
+      // in the decision registry for this exact endpoint.
+      if (model.decision === true || decisionIds.has(model.id)) continue;
 
       const key = `${platform}\u0000${scope}\u0000${model.id}`;
       seenNow.add(key);
@@ -333,11 +350,24 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
       });
       result.unseen += 1;
       if (isNew) result.new += 1;
-      // Only confirmed-free models qualify for auto-add. Belt-and-braces: also
-      // skip ids the classifier recognises as media, in case a stale binary or a
-      // parser gap let one through — a music/video/embedding model must never be
-      // auto-enabled as a chat router.
-      if (model.isFree === true && autoAddEnabled() && classifyModelId(model.id) === undefined && !autoAddExcluded(model.id)) toAdd.push(model);
+      // Auto-add policy. Marketplace providers (built-ins) only qualify when the
+      // upstream explicitly marks the model free, so a paid model is never
+      // silently enabled. A custom endpoint is the operator's own configured
+      // relay — the same trust model as the upstream custom sync — so its chat
+      // models qualify even when the endpoint lists a nominal price or none at
+      // all, provided the context is a known >=128K (the catalogue floor) and
+      // the shared exclusions below pass. Belt-and-braces: also skip ids the
+      // classifier recognises as media, in case a stale binary or a parser gap
+      // let one through — a music/video/embedding model must never be
+      // auto-enabled as a chat router. A tombstoned custom model stays deleted.
+      const paramB = explicitParamBillion(model.id);
+      const contextTooSmall = model.contextWindow != null && model.contextWindow < 128000;
+      const paramTooSmall = paramB != null && paramB < 27;
+      const customPriceEligible = platform === 'custom'
+        && (model.isFree === true || (model.contextWindow != null && model.contextWindow >= 128000));
+      const priceEligible = platform === 'custom' ? customPriceEligible : model.isFree === true;
+      const tombstoned = platform === 'custom' && isCustomModelTombstoned(db, scope, model.id);
+      if (priceEligible && autoAddEnabled() && !contextTooSmall && !paramTooSmall && !tombstoned && classifyModelId(model.id) === undefined && !autoAddExcluded(model.id)) toAdd.push(model);
     }
 
     // Register the confirmed-free ones as enabled routers on the chain. The
@@ -366,7 +396,7 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
     'UPDATE provider_model_watch SET gone_at = ? WHERE platform = ? AND model_id = ? AND endpoint_scope = ?',
   );
   for (const row of openRows) {
-    if (!reached.has(row.platform)) continue;
+    if (!reached.has(`${row.platform}\u0000${row.endpoint_scope}`)) continue;
     const key = `${row.platform}\u0000${row.endpoint_scope}\u0000${row.model_id}`;
     if (seenNow.has(key)) continue;
     markGone.run(now, row.platform, row.model_id, row.endpoint_scope);
@@ -398,13 +428,17 @@ export function listWatchedModels(db: Db, options: { includeGone?: boolean } = {
   }));
 }
 
-/** Register the scheduled pass. Returns null when disabled by config. */
+/** Shortly after boot, staggered behind catalog sync's own boot pass so a
+ *  freshly started app fetches without the operator pressing Check now. */
+const WATCH_BOOT_DELAY_MS = 30_000;
+
+/** Register a shortly-after-boot pass plus the scheduled pass. Returns null
+ *  when disabled by config. */
 export function startProviderModelWatch(db: Db, scheduler: Scheduler): (() => void) | null {
   const intervalMs = providerModelWatchIntervalMs();
   if (!providerModelWatchEnabled() || intervalMs <= 0) return null;
-  return scheduler.every(
-    intervalMs,
-    () => { void runProviderModelWatch(db).catch(err => console.error(`[provider-model-watch] ${err?.message ?? err}`)); },
-    { name: 'provider-model-watch' },
-  );
+  const run = () => { void runProviderModelWatch(db).catch(err => console.error(`[provider-model-watch] ${err?.message ?? err}`)); };
+  const cancelBoot = scheduler.after(WATCH_BOOT_DELAY_MS, run);
+  const cancelEvery = scheduler.every(intervalMs, run, { name: 'provider-model-watch' });
+  return () => { cancelBoot(); cancelEvery(); };
 }
