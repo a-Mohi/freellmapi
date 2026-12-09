@@ -179,6 +179,44 @@ function benchKeyAcrossPlatform(
   console.warn(`[FallbackLoop] ${route.platform} key ${route.keyId} ${reason}; benched it on ${benched + 1} model(s) for ${durationMs < 120_000 ? `${Math.round(durationMs / 1000)}s` : `${Math.round(durationMs / 60_000)}min`}`);
 }
 
+/**
+ * OpenRouter's free models share ONE daily request pool (50/day, or 1000/day
+ * after a credit purchase). Once it is spent, every `:free` model on the key
+ * answers the same 429 ("Rate limit exceeded: free-models-per-day. Add 10
+ * credits to unlock 1000 free model requests per day") until the UTC reset.
+ * Benching only the model that happened to be tried makes the router re-pick
+ * a sibling and pay the same dead round trip per model — and the dashboard
+ * shows a misleading mix of Paused/Failed/Pass across models that are all
+ * actually gated by the one pool. Bench the whole :free pool on the key until
+ * UTC midnight instead. Paid models (no `:free` suffix) are unaffected.
+ */
+export function isOpenRouterFreePoolExhausted(route: RouteResult, err: any): boolean {
+  return route.platform === 'openrouter'
+    && route.modelId.endsWith(':free')
+    && isDailyQuotaExhaustedError(err)
+    && /free-models-per-day|free model requests per day/i.test(String(err?.message ?? ''));
+}
+
+export function benchOpenRouterFreePool(route: RouteResult, skipKeys: Set<string>): void {
+  const durationMs = msUntilNextUtcMidnight();
+  let modelIds: string[] = [];
+  try {
+    modelIds = (getDb().prepare(
+      "SELECT model_id FROM models WHERE platform = 'openrouter' AND enabled = 1 AND model_id LIKE '%:free' AND (key_id IS NULL OR key_id = ?)",
+    ).all(route.keyId) as { model_id: string }[]).map(r => r.model_id);
+  } catch (dbErr: any) {
+    console.warn(`[FallbackLoop] could not list openrouter :free models to bench key ${route.keyId}: ${dbErr?.message ?? dbErr}`);
+    return;
+  }
+  let benched = 0;
+  for (const modelId of modelIds) {
+    setCooldown('openrouter', modelId, route.keyId, durationMs, 'authoritative');
+    skipKeys.add(`openrouter:${modelId}:${route.keyId}`);
+    benched++;
+  }
+  console.warn(`[FallbackLoop] openrouter key ${route.keyId} hit the free-models-per-day pool limit; benched ${benched} :free model(s) until UTC midnight`);
+}
+
 /** HuggingFace's free-tier router credit is one wallet for every model (#1239). */
 export function isSharedWallet402Platform(platform: string): boolean {
   return platform === 'huggingface';
@@ -210,6 +248,8 @@ export function applyCooldownForError(route: RouteResult, err: any, skipKeys: Se
   // separately. Bench the key across the platform's catalog in one go.
   if (isAccountSuspendedError(err)) {
     benchKeyAcrossPlatform(route, decision.durationMs, decision.source, skipKeys, 'reports the account suspended');
+  } else if (isOpenRouterFreePoolExhausted(route, err)) {
+    benchOpenRouterFreePool(route, skipKeys);
   } else if (isPaymentRequiredError(err) && shouldBenchPaymentRequiredAcrossPlatform(route, err)) {
     // Default: a 402 cools only the route that failed (#2309: ElectronHub
     // "this request would exceed remaining balance" still serves a smaller
