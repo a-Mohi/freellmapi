@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
+import { readBoolPref, writeBoolPref } from '@/lib/prefs'
 import { Tooltip } from '@/components/tooltip'
 
 // Named fallback chains (#960/#895). The backend /api/profiles CRUD is
@@ -20,15 +21,6 @@ import { Tooltip } from '@/components/tooltip'
 // the routing table below is what the page is for.
 
 const COLLAPSED_KEY = 'freellmapi.chainManager.collapsed'
-
-function readCollapsed(): boolean {
-  try {
-    const stored = localStorage.getItem(COLLAPSED_KEY)
-    return stored === null ? true : stored === '1'
-  } catch {
-    return true
-  }
-}
 
 export interface Chain {
   id: number
@@ -54,7 +46,7 @@ export function ChainManager() {
   const [newName, setNewName] = useState('')
   const [startEmpty, setStartEmpty] = useState(true)
   const [createError, setCreateError] = useState('')
-  const [collapsed, setCollapsed] = useState<boolean>(readCollapsed)
+  const [collapsed, setCollapsed] = useState(() => readBoolPref(COLLAPSED_KEY))
   // Inline rename (#1179): one row is editable at a time, like the Playground
   // conversation list. Renaming is safe mid-flight — routing resolves the name
   // at request time — but in-flight auto:<old-name> requests fail, so the
@@ -139,7 +131,7 @@ export function ChainManager() {
   function toggle() {
     setCollapsed(prev => {
       const next = !prev
-      try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0') } catch { /* ignore */ }
+      writeBoolPref(COLLAPSED_KEY, next)
       return next
     })
   }

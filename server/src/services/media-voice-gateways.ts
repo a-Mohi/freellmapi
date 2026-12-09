@@ -1,7 +1,7 @@
 import { proxyFetch, openProviderWebSocket } from '../lib/proxy.js';
 import { parseRetryAfterMs } from '../providers/base.js';
 import { rimePcm, RimeMediaError } from './media-rime.js';
-import type { SpeechParams, TranscriptionParams } from './media.js';
+import { sanitizeTranscriptionFilename, type SpeechParams, type TranscriptionParams } from './media.js';
 
 export class VoiceGatewayMediaError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string, readonly retryAfterMs?: number) { super(message); }
@@ -96,7 +96,7 @@ export async function cartesiaTranscription(model: string, key: string | null, p
   const form = new FormData();
   form.append('model', model);
   if (p.language) form.append('language', p.language);
-  form.append('file', new Blob([new Uint8Array(p.file)], { type: p.mimeType ?? 'application/octet-stream' }), p.filename.replace(/[^a-z0-9._-]/gi, '_').slice(0, 128) || 'audio.wav');
+  form.append('file', new Blob([new Uint8Array(p.file)], { type: p.mimeType ?? 'application/octet-stream' }), sanitizeTranscriptionFilename(p.filename));
   const bytes = await request('cartesia', 'https://api.cartesia.ai/stt', {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Cartesia-Version': CARTESIA_VERSION }, body: form,
   }, 1024 * 1024);

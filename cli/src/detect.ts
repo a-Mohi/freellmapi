@@ -26,20 +26,26 @@ export function desktopAppPath(platform: string = process.platform): string | un
   return '/Applications/ChatGPT.app';
 }
 
-function executableOnPath(name: string): string | undefined {
-  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+export function findExecutable(name: string, dirs: readonly string[], extensions: readonly string[] = ['']): string | undefined {
   for (const dir of dirs) {
-    const candidate = path.join(dir, name);
-    try {
-      fs.accessSync(candidate, fs.constants.X_OK);
-      // Directories on PATH shadow real binaries (a common nvm artifact);
-      // only a regular file counts.
-      if (fs.statSync(candidate).isFile()) return candidate;
-    } catch {
-      // Not here; keep scanning.
+    for (const ext of extensions) {
+      const candidate = path.join(dir, name + ext);
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK);
+        // Directories on PATH shadow real binaries (a common nvm artifact);
+        // only a regular file counts.
+        if (fs.statSync(candidate).isFile()) return candidate;
+      } catch {
+        // Not here; keep scanning.
+      }
     }
   }
   return undefined;
+}
+
+function executableOnPath(name: string): string | undefined {
+  const dirs = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  return findExecutable(name, dirs);
 }
 
 /** Detects the `codex` CLI on PATH and the ChatGPT desktop app on macOS.

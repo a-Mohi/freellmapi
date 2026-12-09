@@ -41,7 +41,7 @@ import { Tooltip as HoverTooltip } from '@/components/tooltip'
 import { SortableHeader } from '@/components/sortable-header'
 import { formatSqliteUtcToLocalTime } from '@/lib/utils'
 import { sortRows, useTableSort, type SortValueFn } from '@/lib/table-sort'
-import { platformColors } from '@/lib/routing'
+import { platformColors, formatTokens } from '@/lib/routing'
 import { categoryAxisProps, verticalCategoryAxisProps } from '@/lib/chart-axis'
 import { useI18n } from '@/i18n'
 import type { SearchAnalytics } from '@/lib/search'
@@ -340,13 +340,6 @@ function shortUserAgent(ua: string | null): string {
   if (!ua) return '—'
   const first = ua.split(' ')[0]
   return first.length > 32 ? first.slice(0, 32) + '…' : first
-}
-
-function formatTokens(n?: number): string {
-  if (!n) return '0'
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`
-  return String(n)
 }
 
 function Stat({ icon: Icon, label, value, sub, hint, className }: { icon: LucideIcon; label: string; value: string | number; sub?: string; hint?: string; className?: string }) {

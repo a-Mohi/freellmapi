@@ -1,5 +1,6 @@
 import { getDb } from '../db/index.js';
 import { cloudflareAccountId, benchCloudflareAccountId } from './cloudflare-daily-quota.js';
+import { msUntilNextUtcMidnight } from '../lib/utc-midnight.js';
 
 // Cloudflare Workers AI: keep the free neurons free.
 //
@@ -167,11 +168,6 @@ function utcDay(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-export function msUntilUtcMidnight(now = Date.now()): number {
-  const d = new Date(now);
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - now;
-}
-
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
 const REMOTE_ROW = ''; // model_id of the row holding Cloudflare's own count
@@ -276,7 +272,7 @@ export class CloudflareNeuronCapError extends Error {
       + 'Workers Paid would bill the overage, so FreeLLMAPI stops here; set CLOUDFLARE_DAILY_NEURON_CAP=0 to allow paid usage.',
     );
     this.name = 'CloudflareNeuronCapError';
-    this.retryAfterSec = Math.ceil(msUntilUtcMidnight(now) / 1000);
+    this.retryAfterSec = Math.ceil(msUntilNextUtcMidnight(now, 0) / 1000);
   }
 }
 
@@ -376,7 +372,7 @@ export function startCloudflareCall(
       remoteNeuronsToday(account, now) ?? 0,
     );
     if (committed >= cap || (used + estimated > cap && committed + smallestNeurons > cap)) {
-      benchCloudflareAccountId(account, msUntilUtcMidnight(now), 'authoritative');
+      benchCloudflareAccountId(account, msUntilNextUtcMidnight(now, 0), 'authoritative');
       throw new CloudflareNeuronCapError(used, cap, now);
     }
     // Room is left, just not for THIS call: refuse it alone. Benching the

@@ -7,6 +7,7 @@ import {
 } from '@/lib/routing'
 import { PLATFORMS } from '@/components/keys/shared'
 import { cn } from '@/lib/utils'
+import { readBoolPref, writeBoolPref } from '@/lib/prefs'
 
 const WINDOW_ORDER = ['rpm', 'rph', 'rpd', 'tpm', 'tpd'] as const
 type WindowKind = (typeof WINDOW_ORDER)[number]
@@ -17,14 +18,6 @@ type WindowKind = (typeof WINDOW_ORDER)[number]
 // the panel reopens exactly as it was left instead of re-deriving defaults.
 const BODY_COLLAPSED_KEY = 'freellmapi.liveBudget.bodyCollapsed'
 const PROVIDER_OPEN_KEY = 'freellmapi.liveBudget.providerOpen'
-
-function readBodyCollapsed(): boolean {
-  try { return localStorage.getItem(BODY_COLLAPSED_KEY) === '1' } catch { return false }
-}
-
-function writeBodyCollapsed(collapsed: boolean) {
-  try { localStorage.setItem(BODY_COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* ignore */ }
-}
 
 function readProviderOpen(): Record<string, boolean> {
   try {
@@ -320,12 +313,12 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   onRefresh?: () => void
 }) {
   const { t } = useI18n()
-  const [bodyCollapsed, setBodyCollapsed] = useState<boolean>(readBodyCollapsed)
+  const [bodyCollapsed, setBodyCollapsed] = useState(() => readBoolPref(BODY_COLLAPSED_KEY, false))
 
   function toggleBody() {
     setBodyCollapsed(prev => {
       const next = !prev
-      writeBodyCollapsed(next)
+      writeBoolPref(BODY_COLLAPSED_KEY, next)
       return next
     })
   }

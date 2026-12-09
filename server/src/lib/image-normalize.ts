@@ -60,7 +60,7 @@ const DEFAULT_MAX_INPUT_PIXELS = 64 * 1024 * 1024;
 // an illegal instruction and the kernel kills the whole process with SIGILL,
 // which no try/catch sees. So on linux-x64 we check the CPU flags first and
 // treat sharp as unavailable when SSE4.2 is missing.
-type Sharp = typeof import('sharp').default;
+export type Sharp = typeof import('sharp').default;
 let sharpModule: Sharp | null | undefined;   // undefined = not yet attempted
 
 /**
@@ -85,7 +85,7 @@ export function cpuCanRunSharp(
   return /\bsse4_2\b/.test(flags);
 }
 
-async function loadSharp(): Promise<Sharp | null> {
+export async function loadSharp(): Promise<Sharp | null> {
   if (sharpModule !== undefined) return sharpModule;
   if (!cpuCanRunSharp()) {
     sharpModule = null;

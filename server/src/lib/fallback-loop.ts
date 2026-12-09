@@ -1,5 +1,6 @@
 import { nextMonthResetAt } from '../services/key-budget.js';
 import { benchCloudflareAccount } from '../services/cloudflare-daily-quota.js';
+import { msUntilNextUtcMidnight } from './utc-midnight.js';
 // One shared provider retry/fallback loop for every OpenAI-, Responses- and
 // Anthropic-shaped chat surface (routes/proxy.ts legacy /completions and
 // /chat/completions, routes/responses.ts, routes/anthropic.ts). Each surface
@@ -428,12 +429,9 @@ export const MODEL_NOT_FOUND_PLATFORM_LIMIT = 3;
 
 // Milliseconds until the next UTC midnight — when most providers' daily free
 // allocations reset. Floored at one minute so a hit seconds before midnight
-// still records a real bench instead of a no-op.
-export function msUntilNextUtcMidnight(now = Date.now()): number {
-  const d = new Date(now);
-  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
-  return Math.max(next - now, 60_000);
-}
+// still records a real bench instead of a no-op. (Shared implementation in
+// lib/utc-midnight.ts; re-exported here for existing callers/tests.)
+export { msUntilNextUtcMidnight };
 
 /** Gemini daily quotas reset at midnight Pacific, including DST transitions.
  * https://ai.google.dev/gemini-api/docs/rate-limits */

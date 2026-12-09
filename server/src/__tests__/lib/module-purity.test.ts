@@ -58,6 +58,8 @@ const PURE_MODULES = [
   // the deltas it is fed.
   'tool-call-accumulator.ts',
   'tool-call-rescue.ts',
+  // Date-only UTC-midnight countdown shared by fallback-loop and Cloudflare neurons.
+  'utc-midnight.ts',
   // Wrapped year video: payload builder and the December gate (env and date are passed in).
   'wrapped-video.ts',
   // Type-only imports today; listed so they stay that way.

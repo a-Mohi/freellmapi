@@ -9,6 +9,7 @@ import { ArtifactHostContext } from '@/lib/artifact-host'
 import { ArtifactPanel, ARTIFACT_PANEL_TRANSITION_MS } from '@/components/playground/artifact-panel'
 import { ARTIFACT_WIDTH_STORAGE_KEY, clampArtifactWidth, readArtifactWidth } from '@/lib/artifact-panel-size'
 import { extractArtifacts, type Artifact, type ArtifactKind } from '@/lib/artifacts'
+import { formatBytes } from '@/lib/utils'
 import { CopyButton } from '@/components/copy-button'
 import { PausedKeysBanner } from '@/components/paused-keys-banner'
 import { toast } from '@/lib/toast'
@@ -24,7 +25,6 @@ import {
   classifyFile,
   composeText,
   dataUrlBytes,
-  formatBytes,
   readImageAttachment,
   readTextAttachment,
   toMessageContent,

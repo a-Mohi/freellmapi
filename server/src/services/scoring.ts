@@ -33,10 +33,18 @@ export interface RoutingWeights {
 // router.ts) or 'decision' (#1354: a decision model picks one of the four
 // presets per request — see services/routing-decision.ts). Each resolves to a
 // weight vector — the engine is identical.
-export type RoutingStrategy = 'priority' | 'balanced' | 'smartest' | 'fastest' | 'reliable' | 'custom' | 'decision';
+export const ROUTING_STRATEGIES = ['priority', 'balanced', 'smartest', 'fastest', 'reliable', 'custom', 'decision'] as const;
+export type RoutingStrategy = (typeof ROUTING_STRATEGIES)[number];
 
 /** The presets a decision model may choose between, per request. */
-export type PresetStrategy = 'balanced' | 'smartest' | 'fastest' | 'reliable';
+export const PRESET_ROUTING_STRATEGIES = ['balanced', 'smartest', 'fastest', 'reliable'] as const;
+export type PresetStrategy = (typeof PRESET_ROUTING_STRATEGIES)[number];
+
+/** Per-chain presets (#1696): 'custom' and 'decision' are global concerns
+ *  (weights / decision settings live in the global routing settings), so a
+ *  chain may only inherit or pick one of the named presets. */
+export const PROFILE_ROUTING_STRATEGIES = ['priority', 'balanced', 'smartest', 'fastest', 'reliable'] as const;
+export type ProfileRoutingStrategy = (typeof PROFILE_ROUTING_STRATEGIES)[number];
 
 // How the router picks BETWEEN several keys of one platform, once a model has
 // been chosen. Deliberately not a RoutingStrategy: model ranking and key

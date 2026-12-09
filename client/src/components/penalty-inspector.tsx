@@ -4,19 +4,11 @@ import { AlertTriangle, ChevronDown, Clock3, Eraser, Gauge, RefreshCcw } from 'l
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { readBoolPref, writeBoolPref } from '@/lib/prefs'
 
 // Collapse state persists so a returning user keeps their last choice; a fresh
 // install (no stored value) defaults to collapsed to keep the routing page calm.
 const COLLAPSED_KEY = 'freellmapi.penaltyInspector.collapsed'
-
-function readCollapsed(): boolean {
-  try {
-    const stored = localStorage.getItem(COLLAPSED_KEY)
-    return stored === null ? true : stored === '1'
-  } catch {
-    return true
-  }
-}
 
 type InspectorReason = 'penalty' | 'cooldown' | 'recent_errors'
 
@@ -83,7 +75,7 @@ function penaltyClass(value: number): string {
 
 export function PenaltyInspector() {
   const { t } = useI18n()
-  const [collapsed, setCollapsed] = useState<boolean>(readCollapsed)
+  const [collapsed, setCollapsed] = useState(() => readBoolPref(COLLAPSED_KEY))
   const { data } = useQuery<PenaltyInspectorData>({
     queryKey: ['fallback', 'penalty-inspector'],
     queryFn: () => apiFetch('/api/fallback/penalty-inspector'),
@@ -121,7 +113,7 @@ export function PenaltyInspector() {
   function toggle() {
     setCollapsed(prev => {
       const next = !prev
-      try { localStorage.setItem(COLLAPSED_KEY, next ? '1' : '0') } catch { /* ignore */ }
+      writeBoolPref(COLLAPSED_KEY, next)
       return next
     })
   }

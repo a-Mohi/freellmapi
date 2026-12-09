@@ -5,6 +5,14 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+/** Human-readable file size, binary (1024-based) units. */
+export function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 ** 2) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+}
+
 // SQLite stores timestamps as `YYYY-MM-DD HH:MM:SS` with no timezone marker, so
 // passing them straight to `new Date(...)` makes the browser read them as LOCAL
 // time when they are actually UTC — shifting every displayed time by the

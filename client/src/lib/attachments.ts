@@ -153,11 +153,6 @@ export function fitsTextBudget(fileBytes: number, usedBytes = 0): boolean {
   return usedBytes + fileBytes <= MAX_TEXT_BYTES
 }
 
-export function formatBytes(bytes: number): string {
-  if (bytes >= 1_000_000) return `${Math.round(bytes / 100_000) / 10} MB`
-  return `${Math.round(bytes / 1000)} KB`
-}
-
 // ── Browser-only readers ────────────────────────────────────────────────────
 // Kept in this module so the Playground page stays a view: everything below
 // touches the DOM (canvas/FileReader) and is exercised by hand, while the pure

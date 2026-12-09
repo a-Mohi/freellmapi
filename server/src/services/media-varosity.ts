@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { proxyFetch } from '../lib/proxy.js';
 import { assessProviderUrl } from '../lib/url-guard.js';
-import { cpuCanRunSharp } from '../lib/image-normalize.js';
+import { cpuCanRunSharp, loadSharp } from '../lib/image-normalize.js';
 import { parseRetryAfterMs } from '../providers/base.js';
 import { VAROSITY_BASE_URL } from '../providers/varosity.js';
 import type { ImageParams, SpeechParams, VideoParams } from './media.js';
@@ -113,8 +113,8 @@ export async function varosityImage(model: string, key: string | null, p: ImageP
   // tested square preset; Qwen may return 2048px rather than 1024px.
   if ((p.n !== undefined && p.n !== 1) || (p.size !== undefined && p.size !== '1024x1024')) throw new VarosityMediaError('Varosity supports one square image per request through this adapter', 400);
   if (!cpuCanRunSharp()) throw new VarosityMediaError('Varosity images require a compatible image decoder');
-  let sharp: typeof import('sharp').default;
-  try { sharp = (await import('sharp')).default; } catch { throw new VarosityMediaError('Varosity images require the optional image decoder'); }
+  const sharp = await loadSharp();
+  if (!sharp) throw new VarosityMediaError('Varosity images require the optional image decoder');
   const work = session(key, 'image');
   const body = await work.json('/v1/images', { model, prompt: p.prompt, aspect_ratio: '1:1', ...(model === 'gpt-image-2.5-flare' ? { providerOptions: { quality: 'low' } } : {}) }, true);
   if (body.model !== model) throw new VarosityMediaError('Varosity returned a different or missing image model identity');

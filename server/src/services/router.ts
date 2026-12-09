@@ -18,7 +18,7 @@ import {
   modelWindowUsedFraction,
 } from './ratelimit.js';
 import {
-  BANDIT_PRESETS, DEFAULT_STRATEGY, type PresetStrategy, type RoutingStrategy, type RoutingWeights,
+  BANDIT_PRESETS, DEFAULT_STRATEGY, ROUTING_STRATEGIES, type PresetStrategy, type RoutingStrategy, type RoutingWeights,
   type KeySelectionStrategy,
   reliabilityPosterior, expectedReliability, sampleBeta,
   speedScore, intelligenceScore, intelligenceComposite, headroomFactor, rateWindowHeadroomFactor,
@@ -28,6 +28,7 @@ import {
   observedSpeedRank, TIMEOUT_LATENCY_CAP_MS,
   type HeadroomThresholds,
 } from './scoring.js';
+export type { RoutingStrategy, PresetStrategy } from './scoring.js';
 import { TIMEOUT_ERROR_MARKERS, isProviderMomentFailure, isKeyScopedFailure } from '../lib/error-classify.js';
 import { checkMonthlyBudget, reserveMonthlyBudget } from './key-budget.js';
 import { cloudflareNeuronsAvailable } from './cloudflare-neurons.js';
@@ -632,17 +633,15 @@ export const EXPLORE_CHANCE = 0.1;
 /** A model counts as "has data" once its decay-weighted success+failure
  *  pseudo-count reaches this many samples. */
 export const EXPLORE_MIN_SAMPLES = 5;
-const VALID_STRATEGIES: RoutingStrategy[] = ['priority', 'balanced', 'smartest', 'fastest', 'reliable', 'custom', 'decision'];
-
 export function getRoutingStrategy(): RoutingStrategy {
   const raw = getSetting(STRATEGY_KEY);
-  return (raw && VALID_STRATEGIES.includes(raw as RoutingStrategy))
+  return (raw && (ROUTING_STRATEGIES as readonly string[]).includes(raw))
     ? (raw as RoutingStrategy)
     : DEFAULT_STRATEGY;
 }
 
 export function setRoutingStrategy(strategy: RoutingStrategy): void {
-  if (!VALID_STRATEGIES.includes(strategy)) {
+  if (!(ROUTING_STRATEGIES as readonly RoutingStrategy[]).includes(strategy)) {
     throw new Error(`Unknown routing strategy: ${strategy}`);
   }
   setSetting(STRATEGY_KEY, strategy);
@@ -2451,7 +2450,7 @@ export function routeRequest(estimatedTokens = 1000, skipKeys?: Set<string>, pre
   // rate-limit/failure penalties keep applying; only the base preset changes.
   const chainPreset = rawChain.find(e => e.profile_strategy)?.profile_strategy;
   const strategy = strategyOverride
-    ?? ((chainPreset && VALID_STRATEGIES.includes(chainPreset as RoutingStrategy))
+    ?? ((chainPreset && (ROUTING_STRATEGIES as readonly string[]).includes(chainPreset))
       ? (chainPreset as RoutingStrategy)
       : effectiveRoutingStrategy());
   if (strategy !== 'priority') refreshStatsCache(db);

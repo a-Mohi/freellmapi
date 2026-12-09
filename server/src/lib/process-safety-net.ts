@@ -14,6 +14,8 @@
 // bugs still surface loudly. The classifier is a pure function so it can be
 // unit-tested without registering global handlers.
 
+import { errorChainLinks, isTransportErrorWithPolicy, type TransportErrorPolicy } from './error-classify.js';
+
 const TRANSPORT_ERROR_CODES = new Set([
   // Node socket-level codes
   'ECONNRESET', 'ECONNREFUSED', 'ECONNABORTED', 'ETIMEDOUT', 'EPIPE',
@@ -23,36 +25,26 @@ const TRANSPORT_ERROR_CODES = new Set([
   'UND_ERR_BODY_TIMEOUT', 'UND_ERR_ABORTED',
 ]);
 
-const TRANSPORT_MESSAGE_HINTS = [
-  'fetch failed', 'other side closed', 'socket hang up', 'terminated',
-  'premature close', 'econnreset', 'request aborted',
-];
-
-// undici wraps the real socket error in `err.cause`; sometimes nested further.
-// Walk the cause chain (bounded, cycle-safe) collecting codes and messages.
-function walkErrorChain(err: unknown): Array<{ code?: string; message?: string }> {
-  const out: Array<{ code?: string; message?: string }> = [];
-  let cur: any = err;
-  const seen = new Set<unknown>();
-  for (let depth = 0; cur && typeof cur === 'object' && depth < 6; depth++) {
-    if (seen.has(cur)) break;
-    seen.add(cur);
-    out.push({ code: typeof cur.code === 'string' ? cur.code : undefined, message: typeof cur.message === 'string' ? cur.message : undefined });
-    cur = cur.cause;
-  }
-  return out;
-}
+// Same shared walk/match core as the retry classifier (error-classify.ts),
+// with this net's policy: enumerated undici codes (no prefix), hints matched
+// on the joined chain messages, "terminated" as a substring, and NO abort-
+// marker rejection — a late UND_ERR_ABORTED after hand-off is exactly what
+// this net exists to swallow.
+const SAFETY_TRANSPORT_POLICY: TransportErrorPolicy = {
+  codes: TRANSPORT_ERROR_CODES,
+  codePrefixes: [],
+  messageHints: ['fetch failed', 'other side closed', 'socket hang up', 'premature close', 'econnreset', 'request aborted'],
+  terminatedMode: 'substring',
+  rejectMarkedAborts: false,
+  maxLinks: 6,
+  includeFunctionLinks: false,
+  joinMessages: true,
+};
 
 /** Pure: true when the error is a recoverable network transport failure that
  *  should not crash the process (vs. a programming bug, which should). */
 export function isTransportError(err: unknown): boolean {
-  if (err == null) return false;
-  const links = walkErrorChain(err);
-  for (const { code } of links) {
-    if (code && TRANSPORT_ERROR_CODES.has(code)) return true;
-  }
-  const joined = links.map(l => l.message ?? '').join(' | ').toLowerCase();
-  return TRANSPORT_MESSAGE_HINTS.some(h => joined.includes(h));
+  return isTransportErrorWithPolicy(err, SAFETY_TRANSPORT_POLICY);
 }
 
 export type ProcessErrorDecision = 'swallow' | 'fatal';
@@ -63,7 +55,7 @@ export function classifyProcessError(err: unknown): ProcessErrorDecision {
 }
 
 function describeError(err: unknown): string {
-  const links = walkErrorChain(err);
+  const links = errorChainLinks(err, 6, false);
   const code = links.find(l => l.code)?.code;
   const message = links.find(l => l.message)?.message;
   return code ? `${code} (${message ?? 'no message'})` : (message ?? String(err));

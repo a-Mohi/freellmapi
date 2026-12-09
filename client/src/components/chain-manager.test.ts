@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const localeDir = path.join(here, '../i18n/locales')
 const source = readFileSync(path.join(here, 'chain-manager.tsx'), 'utf8')
+const prefsSource = readFileSync(path.join(here, '../lib/prefs.ts'), 'utf8')
 const fallbackPage = readFileSync(path.join(here, '../pages/FallbackPage.tsx'), 'utf8')
 const app = readFileSync(path.join(here, '../App.tsx'), 'utf8')
 const playground = readFileSync(path.join(here, '../pages/PlaygroundPage.tsx'), 'utf8')
@@ -66,7 +67,8 @@ describe('chain manager', () => {
     // Collapsed by default and remembered per browser, like the penalty
     // inspector next to it — the routing table is what the page is for.
     expect(source).toContain('aria-expanded')
-    expect(source).toMatch(/stored === null \? true : stored === '1'/)
+    expect(prefsSource).toMatch(/stored === null \? defaultValue : stored === '1'/)
+    expect(source).toContain('readBoolPref(COLLAPSED_KEY')
     // No route or nav destination of its own.
     expect(app).not.toContain('chain-manager')
     expect(app).not.toContain('ChainManager')

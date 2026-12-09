@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const localeDir = path.join(here, '../i18n/locales')
 const page = readFileSync(path.join(here, 'FallbackPage.tsx'), 'utf8')
+const prefsSource = readFileSync(path.join(here, '../lib/prefs.ts'), 'utf8')
 
 const locales = readdirSync(localeDir)
   .filter(name => name.endsWith('.json'))
@@ -32,8 +33,8 @@ describe('routing strategy "More options" disclosure', () => {
   it('is collapsed by default and remembered per browser', () => {
     expect(page).toContain("const OPTIONS_COLLAPSED_KEY = 'freellmapi.routingMoreOptions.collapsed'")
     // Same shape as the chain manager and the penalty inspector below it.
-    expect(page).toMatch(/stored === null \? true : stored === '1'/)
-    expect(page).toContain('localStorage.setItem(OPTIONS_COLLAPSED_KEY')
+    expect(prefsSource).toMatch(/stored === null \? defaultValue : stored === '1'/)
+    expect(page).toContain('writeBoolPref(OPTIONS_COLLAPSED_KEY')
     expect(page).toContain('aria-expanded={!optionsCollapsed}')
   })
 

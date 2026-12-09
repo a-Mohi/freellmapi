@@ -184,15 +184,79 @@ const TRANSPORT_MESSAGE_HINTS = [
   'econnreset', 'econnrefused', 'epipe', 'etimedout', 'eai_again',
 ];
 
+/** How a transport classifier treats each evidence kind. The retry classifier
+ *  (RETRYABLE_TRANSPORT_POLICY) and the process safety net (in
+ *  process-safety-net.ts) share ONE walk/match implementation and differ only
+ *  by this policy — the differences are deliberate and pinned by both suites:
+ *  prefix vs enumerated undici codes, per-link vs joined message matching,
+ *  whole-word vs substring "terminated", and abort-marker rejection. */
+export interface TransportErrorPolicy {
+  codes: ReadonlySet<string>;
+  codePrefixes: readonly string[];
+  messageHints: readonly string[];
+  terminatedMode: 'whole' | 'substring' | 'none';
+  rejectMarkedAborts: boolean;
+  maxLinks: number;
+  includeFunctionLinks: boolean;
+  joinMessages: boolean;
+}
+
+export function isTransportErrorWithPolicy(err: unknown, policy: TransportErrorPolicy): boolean {
+  if (err == null) return false;
+  if (policy.rejectMarkedAborts && (isClientAbortError(err) || isHedgeAbortError(err))) return false;
+  const links = errorChainLinks(err, policy.maxLinks, policy.includeFunctionLinks);
+  const codeMatches = (code: string): boolean =>
+    policy.codes.has(code) || policy.codePrefixes.some(prefix => code.startsWith(prefix));
+  if (policy.joinMessages) {
+    for (const { code } of links) {
+      if (code && codeMatches(code)) return true;
+    }
+    const joined = links.map(l => l.message).join(' | ').toLowerCase();
+    if (policy.messageHints.some(hint => joined.includes(hint))) return true;
+    return policy.terminatedMode === 'substring' && joined.includes('terminated');
+  }
+  for (const { code, message } of links) {
+    if (code && codeMatches(code)) return true;
+    const msg = message.toLowerCase();
+    if (!msg) continue;
+    if (policy.messageHints.some(hint => msg.includes(hint))) return true;
+    // undici's wording for a response body whose socket died mid-read is the
+    // bare word "terminated". Matched as the WHOLE message and never as a
+    // substring: "your account has been terminated" is a fatal billing/auth
+    // condition, and retrying that around the entire chain would burn every
+    // candidate on a request that can never succeed.
+    if (policy.terminatedMode === 'whole' && msg.trim() === 'terminated') return true;
+  }
+  return false;
+}
+
+// The retry classifier's policy. Marked aborts are authoritative and win over
+// any transport evidence: a client hang-up and the fallback time-budget hedge
+// BOTH reach undici as an aborted socket labeled UND_ERR_ABORTED — the very
+// same code a genuine mid-flight socket death carries. Neither is provider
+// health, so classifying either retryable would resurrect exactly what the
+// two marked abort errors exist to prevent (no cooldown, no health penalty,
+// no failure stats for a request the GATEWAY canceled).
+export const RETRYABLE_TRANSPORT_POLICY: TransportErrorPolicy = {
+  codes: TRANSPORT_ERROR_CODES,
+  codePrefixes: [UNDICI_ERROR_CODE_PREFIX],
+  messageHints: TRANSPORT_MESSAGE_HINTS,
+  terminatedMode: 'whole',
+  rejectMarkedAborts: true,
+  maxLinks: TRANSPORT_CAUSE_MAX_DEPTH + 1,
+  includeFunctionLinks: true,
+  joinMessages: false,
+};
+
 /** Walk an error's `cause` chain, yielding each link's `code` and `message`.
- * Includes the error itself as the first link. Bounded to
- * TRANSPORT_CAUSE_MAX_DEPTH hops and cycle-safe. */
-function errorChainLinks(err: unknown): Array<{ code: string; message: string }> {
+ * Includes the error itself as the first link. Bounded to `maxLinks` links
+ * (default: TRANSPORT_CAUSE_MAX_DEPTH hops + self) and cycle-safe. */
+export function errorChainLinks(err: unknown, maxLinks = TRANSPORT_CAUSE_MAX_DEPTH + 1, includeFunctionLinks = true): Array<{ code: string; message: string }> {
   const links: Array<{ code: string; message: string }> = [];
   const seen = new Set<unknown>();
   let cur: any = err;
-  for (let depth = 0; cur != null && depth <= TRANSPORT_CAUSE_MAX_DEPTH; depth++) {
-    if (typeof cur !== 'object' && typeof cur !== 'function') break;
+  for (let depth = 0; cur != null && depth < maxLinks; depth++) {
+    if (typeof cur !== 'object' && !(includeFunctionLinks && typeof cur === 'function')) break;
     if (seen.has(cur)) break;
     seen.add(cur);
     links.push({
@@ -206,30 +270,10 @@ function errorChainLinks(err: unknown): Array<{ code: string; message: string }>
 
 /** True when the error — or anything in its bounded cause chain — is a
  * transient network transport failure: a reset, dropped, refused or timed-out
- * socket, a failed TLS handshake, or an undici transport code. */
+ * socket, a failed TLS handshake, or an undici transport code. Marked client /
+ * hedge aborts are never transport failures (see RETRYABLE_TRANSPORT_POLICY). */
 export function isTransportError(err: any): boolean {
-  if (err == null) return false;
-  // A client hang-up and the fallback time-budget hedge BOTH reach undici as an
-  // aborted socket, and undici labels that abort UND_ERR_ABORTED — the very
-  // same code a genuine mid-flight socket death carries. Neither is provider
-  // health, so classifying either retryable would resurrect exactly what the
-  // two marked abort errors exist to prevent (no cooldown, no health penalty,
-  // no failure stats for a request the GATEWAY canceled). The structured
-  // markers are authoritative and win over any transport evidence below.
-  if (isClientAbortError(err) || isHedgeAbortError(err)) return false;
-  for (const { code, message } of errorChainLinks(err)) {
-    if (code && (TRANSPORT_ERROR_CODES.has(code) || code.startsWith(UNDICI_ERROR_CODE_PREFIX))) return true;
-    const msg = message.toLowerCase();
-    if (!msg) continue;
-    if (TRANSPORT_MESSAGE_HINTS.some(hint => msg.includes(hint))) return true;
-    // undici's wording for a response body whose socket died mid-read is the
-    // bare word "terminated". Matched as the WHOLE message and never as a
-    // substring: "your account has been terminated" is a fatal billing/auth
-    // condition, and retrying that around the entire chain would burn every
-    // candidate on a request that can never succeed.
-    if (msg.trim() === 'terminated') return true;
-  }
-  return false;
+  return isTransportErrorWithPolicy(err, RETRYABLE_TRANSPORT_POLICY);
 }
 
 // ── Connection-level failures (#2080) ────────────────────────────────────────

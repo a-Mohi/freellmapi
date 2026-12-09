@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import type { TerminalAgent } from '../../shared/agent-setup.js';
+import { findExecutable } from '../../cli/src/detect.js';
 
 export function findAgentExecutable(agent: TerminalAgent, home: string): string | undefined {
   const windows = process.platform === 'win32';
@@ -23,15 +24,7 @@ export function findAgentExecutable(agent: TerminalAgent, home: string): string 
       }
     }
   }
-  for (const dir of dirs) {
-    for (const ext of windows ? ['.exe', '.cmd', '.bat'] : ['']) {
-      const file = path.join(dir, agent + ext);
-      try {
-        fs.accessSync(file, fs.constants.X_OK);
-        if (fs.statSync(file).isFile()) return file;
-      } catch { /* Try the next executable directory. */ }
-    }
-  }
+  return findExecutable(agent, dirs, windows ? ['.exe', '.cmd', '.bat'] : ['']);
 }
 
 const shQuote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";

@@ -38,7 +38,7 @@ import { googleLiveTranscription } from './media-google-live.js';
 import { solariaTranscription } from './media-solaria.js';
 import { FreeTtsMediaError, freeTtsSpeech } from './media-freetts.js';
 import { VoiceGatewayMediaError, voiceGatewaySpeech, cartesiaTranscription } from './media-voice-gateways.js';
-import { cpuCanRunSharp } from '../lib/image-normalize.js';
+import { cpuCanRunSharp, loadSharp } from '../lib/image-normalize.js';
 import { meterCloudflare, type CloudflareNeuronCapError } from './cloudflare-neurons.js';
 
 /** Platforms with a media adapter below. catalog-sync gates media rows on this
@@ -564,9 +564,8 @@ async function callImageProvider(
       if (!key) throw new MediaError(label + ' API key required', 401);
       if (!models.includes(row.model_id)) throw new MediaError('Unknown ' + label + ' image model', 400);
       if (!cpuCanRunSharp()) throw new MediaError(label + ' images require a compatible image decoder', 502);
-      let sharp: typeof import('sharp').default;
-      try { sharp = (await import('sharp')).default; }
-      catch { throw new MediaError(label + ' images require the optional image decoder', 502); }
+      const sharp = await loadSharp();
+      if (!sharp) throw new MediaError(label + ' images require the optional image decoder', 502);
       const r = await mediaFetch(`${blaze ? BLAZE_BASE_URL : ELECTRONHUB_BASE_URL}/images/generations`, row.platform, 'image', {
         method: 'POST', redirect: 'error',
         headers: { 'Content-Type': 'application/json', ...bearerAuthHeader(key) },
@@ -819,7 +818,9 @@ async function queuedImage(platform:'aihorde'|'xkiro',model:string,key:string|nu
   if(horde&&p.image&&p.image.length>1)throw new MediaError('AI Horde img2img accepts one source image',400);
   if(!horde&&!key)throw new MediaError('xKiro key required',401);
   if(!cpuCanRunSharp())throw new MediaError('Image decoder unavailable',502);
-  const sharp=(await import('sharp')).default,base=horde?'https://aihorde.net/api/v2/generate/':'https://api.xkiro.com/v1/images/generations';
+  const sharp=await loadSharp();
+  if(!sharp)throw new MediaError('Image decoder unavailable',502);
+  const base=horde?'https://aihorde.net/api/v2/generate/':'https://api.xkiro.com/v1/images/generations';
   const hordeKey=key?.trim();
   const headers:Record<string,string>=horde?{apikey:hordeKey&&hordeKey!=='no-key'?hordeKey:'0000000000','Client-Agent':'FreeLLMAPI:1:freellmapi.co'}:{Authorization:'Bearer '+key};
   // Anonymous workers may quote a wait of 10–15 minutes. Only an explicit
@@ -887,9 +888,8 @@ async function callNovaiImage(row: MediaModelRow, key: string | null, p: ImagePa
   // the process, not merely reject the import. Fail only this route, before
   // spending provider quota, and let the existing media chain fail over.
   if (!cpuCanRunSharp()) throw new MediaError('NovAI images require a compatible image decoder', 502);
-  let sharp: typeof import('sharp').default;
-  try { sharp = (await import('sharp')).default; }
-  catch { throw new MediaError('NovAI images require the optional image decoder', 502); }
+  const sharp = await loadSharp();
+  if (!sharp) throw new MediaError('NovAI images require the optional image decoder', 502);
   const deadline = Date.now() + FETCH_TIMEOUT_MS;
   const remaining = () => {
     if (Date.now() >= deadline) throw new MediaError('NovAI image generation timed out', 504);
@@ -1817,6 +1817,20 @@ function transcriptionBlob(p: TranscriptionParams): Blob {
   return new Blob([transcriptionBytes(p.file)], { type: p.mimeType || 'application/octet-stream' });
 }
 
+/** One upload filename for every transcription adapter: sanitize, fall back
+ *  to 'audio.wav' when nothing survives, cap at 128 chars while preserving a
+ *  short extension (head-truncating the stem — the old per-site copies either
+ *  kept the tail or could cut the extension off entirely). */
+export function sanitizeTranscriptionFilename(filename: string): string {
+  const clean = filename.replace(/[^a-z0-9._-]/gi, '_');
+  if (!clean) return 'audio.wav';
+  if (clean.length <= 128) return clean;
+  const dot = clean.lastIndexOf('.');
+  const ext = dot > 0 ? clean.slice(dot) : '';
+  if (ext && ext.length <= 16) return clean.slice(0, 128 - ext.length) + ext;
+  return clean.slice(-128);
+}
+
 export interface TranscriptionResult {
   platform: string;
   modelId: string;
@@ -1873,8 +1887,7 @@ async function speechFlowTranscription(model: string, key: string | null, p: Tra
   if (!/^[a-z]{2}$/.test(lang)) throw new MediaError('SpeechFlow requires a two-letter language code', 400);
   const base = 'https://api.speechflow.io/asr/file/v1/';
   const form = new FormData();
-  form.set('file', transcriptionBlob(p),
-    p.filename.replace(/[^a-z0-9._-]/gi, '_').slice(-128) || 'audio.wav');
+  form.set('file', transcriptionBlob(p), sanitizeTranscriptionFilename(p.filename));
   const deadline = Date.now() + 120_000;
   async function request(path: string, init: RequestInit) {
     const remaining = deadline - Date.now();
@@ -1904,7 +1917,7 @@ async function nativeFileTranscript(platform: 'sttai' | 'puter', model: string, 
     if (!['large-v3-turbo', 'medium', 'small'].includes(model)) throw new MediaError('Unknown STT.ai transcription model', 400);
     url = 'https://api.stt.ai/v1/transcribe';
     body = new FormData();
-    body.set('file', transcriptionBlob(p), p.filename.replace(/[^a-z0-9._-]/gi, '_').slice(0, 128) || 'audio.wav');
+    body.set('file', transcriptionBlob(p), sanitizeTranscriptionFilename(p.filename));
     body.set('model', model);
     if (p.language) body.set('language', p.language);
   } else {
@@ -1950,7 +1963,7 @@ async function callTranscriptionProvider(
       if (p.language) form.append('language', p.language);
       if (p.prompt) form.append('prompt', p.prompt);
       if (p.temperature !== undefined) form.append('temperature', String(p.temperature));
-      form.append('file', transcriptionBlob(p), p.filename.replace(/[^a-z0-9._-]/gi, '_').slice(0, 128) || 'audio.wav');
+      form.append('file', transcriptionBlob(p), sanitizeTranscriptionFilename(p.filename));
       const r = await mediaFetch(`${SILVR_BASE_URL}/audio/transcriptions`, 'silvr', 'transcription', {
         method: 'POST', redirect: 'error', headers: bearerAuthHeader(key), body: form,
       });

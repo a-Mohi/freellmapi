@@ -10,7 +10,7 @@ import { FieldError } from '@/components/ui/field-error'
 import { useI18n } from '@/i18n'
 import { apiFetch, getToken, type ApiError } from '@/lib/api'
 import { toast } from '@/lib/toast'
-import type { AuthStatus } from '@/components/auth-gate'
+import { startOidcReauth, useOidcReauth } from '@/hooks/use-oidc-reauth'
 import type { ApiKey } from '../../../../shared/types'
 
 type ExportFormat = 'json' | 'env' | 'csv'
@@ -25,13 +25,6 @@ const FORMAT_OPTIONS: { value: ExportFormat; label: string; ext: string }[] = [
 ]
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-// #786: the desktop build has no user-set password to re-enter, and its server
-// skips re-auth for local requests, so the password step is skipped here too.
-// Only the Electron preload sets this flag: a browser reaching the same desktop
-// server over LAN still walks through the step, and the server still checks it.
-const isDesktopApp = typeof window !== 'undefined'
-  && (window as Window & { __FREEAPI_DESKTOP__?: boolean }).__FREEAPI_DESKTOP__ === true
 
 async function downloadExport(format: ExportFormat, healthyOnly: boolean, password: string) {
   const token = getToken()
@@ -73,42 +66,11 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-  const [needsOidcReauth, setNeedsOidcReauth] = useState(false)
-  const [openedAtMs] = useState(() => Date.now())
-
-  const { data: authStatus } = useQuery<AuthStatus>({
-    queryKey: ['auth-status'],
-    queryFn: () => apiFetch('/api/auth/status'),
-    staleTime: 30_000,
-  })
+  const { isDesktopApp, isOidcPasswordless, hasFreshOidcReauth, setNeedsOidcReauth, providerName } = useOidcReauth()
   const { data: keys = [] } = useQuery<ApiKey[]>({
     queryKey: ['keys'],
     queryFn: () => apiFetch('/api/keys'),
   })
-
-  const isOidcPasswordless = !isDesktopApp
-    && authStatus?.authSource === 'oidc'
-    && authStatus?.hasLocalPassword === false
-  const hasFreshOidcReauth = isOidcPasswordless
-    && !needsOidcReauth
-    && authStatus?.reauthenticatedUntilMs != null
-    && authStatus.reauthenticatedUntilMs > openedAtMs
-  const providerName = authStatus?.oidc?.providerName || 'SSO'
-
-  async function startOidcReauth() {
-    setExporting(true)
-    setError(null)
-    try {
-      const { authorizeUrl } = await apiFetch<{ authorizeUrl: string }>('/api/auth/oidc/reauth/start', {
-        method: 'POST',
-        body: JSON.stringify({ returnPath: window.location.pathname }),
-      })
-      window.location.assign(authorizeUrl)
-    } catch (err) {
-      setError((err as Error).message)
-      setExporting(false)
-    }
-  }
 
   // The server flags what the export will really write. Counting `!keyless`
   // here instead promised keys the export then dropped — a no-auth custom
@@ -171,7 +133,7 @@ export function ExportKeysDialog({ open, onOpenChange }: { open: boolean; onOpen
                 >
                   {t('common.cancel')}
                 </Button>
-                <Button type="button" className="flex-1" disabled={exporting} onClick={startOidcReauth}>
+                <Button type="button" className="flex-1" disabled={exporting} onClick={() => void startOidcReauth(setExporting, setError)}>
                   <ShieldCheck className="size-3.5" />
                   {t('auth.reverifyWithSso', { provider: providerName })}
                 </Button>

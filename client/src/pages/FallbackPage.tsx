@@ -20,6 +20,7 @@ import { Boxes, ChevronDown, Search, SlidersHorizontal, X } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { readBoolPref, writeBoolPref } from '@/lib/prefs'
 import { toast } from '@/lib/toast'
 import {
   buildGroups,
@@ -187,15 +188,6 @@ const RENDER_CHUNK = 50
 // (no stored value) starts collapsed.
 const OPTIONS_COLLAPSED_KEY = 'freellmapi.routingMoreOptions.collapsed'
 
-function readOptionsCollapsed(): boolean {
-  try {
-    const stored = localStorage.getItem(OPTIONS_COLLAPSED_KEY)
-    return stored === null ? true : stored === '1'
-  } catch {
-    return true
-  }
-}
-
 
 export default function FallbackPage() {
   const { t } = useI18n()
@@ -205,7 +197,7 @@ export default function FallbackPage() {
   // in the manager below discards them instead of letting one chain's unsaved
   // rows be saved into another (#1021).
   const [staged, setStaged] = useState<{ profileId: number | null; entries: FallbackEntry[] } | null>(null)
-  const [optionsCollapsed, setOptionsCollapsed] = useState(readOptionsCollapsed)
+  const [optionsCollapsed, setOptionsCollapsed] = useState(() => readBoolPref(OPTIONS_COLLAPSED_KEY))
 
   // Catalog search + filter state (#343). Kept in the URL, not component state:
   // the table navigates to a model's detail page on click, and a plain useState
@@ -404,7 +396,7 @@ export default function FallbackPage() {
   function toggleOptions() {
     setOptionsCollapsed(prev => {
       const next = !prev
-      try { localStorage.setItem(OPTIONS_COLLAPSED_KEY, next ? '1' : '0') } catch { /* ignore */ }
+      writeBoolPref(OPTIONS_COLLAPSED_KEY, next)
       return next
     })
   }
