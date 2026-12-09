@@ -6,6 +6,7 @@ import { apiFetch, type ApiError } from '@/lib/api'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { Tooltip } from '@/components/tooltip'
 
 // Named fallback chains (#960/#895). The backend /api/profiles CRUD is
@@ -167,8 +168,9 @@ export function ChainManager() {
         </div>
       </button>
 
-      {!collapsed && (
-        <div className="p-4">
+      <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={collapsed}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="p-4">
           <div className="space-y-2">
             {chains.map(chain => {
               const isActive = chain.id === activeId
@@ -356,8 +358,9 @@ export function ChainManager() {
           {createError
             ? <p className="mt-1.5 text-xs text-rose-600 dark:text-rose-400">{createError}</p>
             : <p className="mt-1.5 text-xs text-muted-foreground">{t('chains.nameRules')}</p>}
+          </div>
         </div>
-      )}
+      </div>
     </section>
   )
 }
