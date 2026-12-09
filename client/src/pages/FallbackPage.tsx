@@ -141,7 +141,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="mt-3 w-full max-w-[440px] space-y-2 border-t pt-3">
+    <div className="min-w-[220px] max-w-[440px] flex-1 space-y-2">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
@@ -611,9 +611,10 @@ export default function FallbackPage() {
                 )}
               </div>
 
-              {/* Pills left, the quiet "More options" disclosure right. Everything
+              {/* Pills left, weight sliders beside Adjust, the quiet
+                  "More options" disclosure at the row's end. Everything
                   secondary hangs off that toggle so the card reads as one choice. */}
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
                   {STRATEGIES.map(s => {
                     const pillClass = `px-3 py-1.5 text-xs rounded-lg transition-colors ${
@@ -662,11 +663,21 @@ export default function FallbackPage() {
                   )}
                 </div>
 
+                {routing?.weights && (
+                  <WeightSliders
+                    weights={routing.weights}
+                    customWeights={routing.customWeights}
+                    enabled={strategy === 'custom'}
+                    saving={strategyMutation.isPending}
+                    onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
+                  />
+                )}
+
                 <button
                   type="button"
                   onClick={toggleOptions}
                   aria-expanded={!optionsCollapsed}
-                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="ml-auto inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   {t('strategies.moreOptions')}
                   <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
@@ -676,16 +687,6 @@ export default function FallbackPage() {
               <p className="mt-2 text-xs text-muted-foreground">
                 {isManual ? t('strategies.modeManualHint') : t('strategies.modeScoreHint')}
               </p>
-
-              {routing?.weights && (
-                <WeightSliders
-                  weights={routing.weights}
-                  customWeights={routing.customWeights}
-                  enabled={strategy === 'custom'}
-                  saving={strategyMutation.isPending}
-                  onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
-                />
-              )}
 
               <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', optionsCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={optionsCollapsed}>
                 <div className="min-h-0 overflow-hidden">

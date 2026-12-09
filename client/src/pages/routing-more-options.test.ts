@@ -58,7 +58,7 @@ describe('routing strategy "More options" disclosure', () => {
   })
 
   it('puts the toggle on the strategy pill row', () => {
-    expect(page).toContain('<div className="flex flex-wrap items-center justify-between gap-3">')
+    expect(page).toContain('<div className="flex flex-wrap items-start gap-x-4 gap-y-3">')
     expect(page).toContain("{t('strategies.moreOptions')}")
     expect(page).toContain('<ChevronDown')
   })
