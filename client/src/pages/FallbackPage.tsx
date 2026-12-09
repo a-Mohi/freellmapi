@@ -141,7 +141,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="min-w-[160px] max-w-[200px] flex-1 space-y-0.5">
+    <div className="shrink-0 space-y-0.5">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
@@ -163,7 +163,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
               onPointerUp={commit}
               onTouchEnd={commit}
               onBlur={commit}
-              className="h-1 min-w-0 flex-1 cursor-pointer disabled:cursor-default disabled:opacity-50"
+              className="h-1 w-20 shrink-0 cursor-pointer disabled:cursor-default disabled:opacity-50"
               style={{ accentColor: 'var(--foreground)' }}
               aria-label={`${label} weight`}
             />
@@ -679,7 +679,7 @@ export default function FallbackPage() {
                   aria-expanded={!optionsCollapsed}
                   aria-label={t('strategies.moreOptions')}
                   title={t('strategies.moreOptions')}
-                  className="ml-auto inline-flex items-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  className="inline-flex items-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
                   <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
                 </button>
