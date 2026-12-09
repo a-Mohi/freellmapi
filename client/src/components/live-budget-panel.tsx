@@ -121,7 +121,7 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
   if (r.metric === 'credits' && /points/i.test(r.notes ?? '')) {
     const what = /daily/i.test(r.notes ?? '') ? t('models.liveBudgetDailyPoints') : t('models.liveBudgetPoints')
     text = r.remaining != null && r.limit != null
-      ? t('models.liveBudgetPointsLeft', { remaining: money(r.remaining), limit: money(r.limit), what })
+      ? `${money(r.remaining)} / ${money(r.limit)} ${what} ${t('models.liveBudgetLeft')}`
       : what
   } else if (r.remaining != null && r.limit != null) {
     text = `${fmt(r.remaining)} / ${fmt(r.limit)} ${r.metric === 'credits' ? t('models.liveBudgetCreditsLeft') : r.metric === 'tokens' ? t('models.liveBudgetTokensLeft') : t('models.liveBudgetRequestsLeft')}`
@@ -145,7 +145,7 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
     <span
       title={`${r.notes ?? r.metric}${reset}${observed}`}
       className={cn(
-        'inline-flex max-w-full items-center truncate rounded-[4px] px-2 py-0.5 font-mono text-[11px] tabular-nums',
+        'inline-flex max-w-full min-w-0 items-center truncate rounded-[4px] px-2 py-0.5 font-mono text-[11px] tabular-nums',
         low ? 'bg-red-500/10 text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
       )}
     >
@@ -257,26 +257,27 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
         <span className="text-xs tabular-nums text-muted-foreground">
           {p.models.filter(m => m.enabled).length} {t('models.liveBudgetModels')}
         </span>
-        <span className="flex-1" />
-        {p.poolUsage && (
-          <span
-            title={t('models.liveBudgetPoolTitle')}
-            className={cn(
-              'inline-flex items-center rounded-[4px] px-2 py-0.5 font-mono text-[11px] tabular-nums',
-              p.poolUsage.exhausted ? 'bg-red-500/10 font-medium text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
-            )}
-          >
-            {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : p.poolUsage.window === 'minute' ? t('models.liveBudgetThisMinute') : t('models.liveBudgetTodayUtc')}
-            {p.poolUsage.exhausted && ` · ${t('models.liveBudgetPoolExhausted')}`}
-          </span>
-        )}
-        {reported.map(r => <ReportedChip key={r.metric} r={r} />)}
-        {maxPressure >= 0.8 && (
-          <span className={cn('text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-red-500/80 dark:text-red-400/80' : 'text-amber-600 dark:text-amber-400/90')}>
-            {Math.round(maxPressure * 100)}%
-          </span>
-        )}
-        <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+          {p.poolUsage && (
+            <span
+              title={t('models.liveBudgetPoolTitle')}
+              className={cn(
+                'inline-flex shrink-0 items-center rounded-[4px] px-2 py-0.5 font-mono text-[11px] tabular-nums',
+                p.poolUsage.exhausted ? 'bg-red-500/10 font-medium text-red-500/80 dark:text-red-400/80' : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : p.poolUsage.window === 'minute' ? t('models.liveBudgetThisMinute') : t('models.liveBudgetTodayUtc')}
+              {p.poolUsage.exhausted && ` · ${t('models.liveBudgetPoolExhausted')}`}
+            </span>
+          )}
+          {reported.map(r => <ReportedChip key={r.metric} r={r} />)}
+          {maxPressure >= 0.8 && (
+            <span className={cn('shrink-0 text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-red-500/80 dark:text-red-400/80' : 'text-amber-600 dark:text-amber-400/90')}>
+              {Math.round(maxPressure * 100)}%
+            </span>
+          )}
+          <ChevronDown className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} />
+        </span>
       </button>
 
       {open && (

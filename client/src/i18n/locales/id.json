@@ -219,7 +219,6 @@
     "liveBudgetReportedByProvider": "reported by provider",
     "liveBudgetDailyPoints": "daily points",
     "liveBudgetPoints": "points",
-    "liveBudgetPointsLeft": "{remaining} of {limit} {what} left",
     "liveBudgetCreditsLeft": "credits left",
     "liveBudgetTokensLeft": "tokens left",
     "liveBudgetRequestsLeft": "requests left",
