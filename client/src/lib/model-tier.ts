@@ -1,57 +1,51 @@
-// ── Model tier labels for the Models page (#custom fork feature) ─────────────
+// ── Model capability-tier labels for the Models page (#custom fork feature) ──
 //
-// The catalog ranks every model 1..N by intelligence (1 = smartest). A raw rank
-// is hard to scan and the operator asked for plain-language tiers ("frontier",
-// "medium"). Buckets are a view over the rank, not a stored capability: they
-// only group and filter the table, they never touch routing or a stored value.
+// The catalog already carries a capability tier per model: `sizeLabel`, one of
+// Frontier / Large / Medium / Small (or blank = "None / lowest intelligence"),
+// editable on the model detail page and used by the router's intelligence axis
+// (see client/src/lib/model-settings.ts and server/src/services/scoring.ts).
+//
+// This module is a thin view over that EXISTING field so the table and the
+// filter toolbar can show and group by the same tier the router scores with —
+// rather than a second, invented ranking. Nothing here is stored.
 
-export type ModelTier = 'frontier' | 'strong' | 'mid' | 'light'
+import { SIZE_LABELS, type SizeLabel } from './model-settings'
+
+/** The capability tiers in descending strength, matching the router's order. */
+export const TIER_ORDER: SizeLabel[] = [...SIZE_LABELS]
 
 export interface TierInfo {
-  key: ModelTier
+  key: SizeLabel
   label: string
   /** Tailwind classes for the chip: a calm, distinct colour per tier. */
   className: string
 }
 
-// Rank cutoffs, tuned to the live catalog's real distribution (ranks 5..203,
-// the bulk clustered 60..90). Frontier is the top handful; Strong the next
-// capable band; Mid the large everyday group; Light is everything slower. The
-// numbers live in one place so they stay easy to retune.
-const FRONTIER_MAX = 25
-const STRONG_MAX = 60
-const MID_MAX = 110
-
-const TIERS: Record<ModelTier, TierInfo> = {
-  frontier: { key: 'frontier', label: 'Frontier', className: 'bg-fuchsia-600/15 text-fuchsia-700 dark:text-fuchsia-300' },
-  strong: { key: 'strong', label: 'Strong', className: 'bg-blue-600/15 text-blue-700 dark:text-blue-300' },
-  mid: { key: 'mid', label: 'Mid', className: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300' },
-  light: { key: 'light', label: 'Light', className: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' },
+const TIERS: Record<SizeLabel, TierInfo> = {
+  Frontier: { key: 'Frontier', label: 'Frontier', className: 'bg-fuchsia-600/15 text-fuchsia-700 dark:text-fuchsia-300' },
+  Large: { key: 'Large', label: 'Large', className: 'bg-blue-600/15 text-blue-700 dark:text-blue-300' },
+  Medium: { key: 'Medium', label: 'Medium', className: 'bg-emerald-600/15 text-emerald-700 dark:text-emerald-300' },
+  Small: { key: 'Small', label: 'Small', className: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' },
 }
 
-export const TIER_ORDER: ModelTier[] = ['frontier', 'strong', 'mid', 'light']
-
-/** The tier for an intelligence rank (1 = smartest). A missing/zero rank reads
- *  as 'light' rather than pretending to be a frontier model. */
-export function tierForRank(rank: number | null | undefined): ModelTier {
-  if (!rank || rank <= 0) return 'light'
-  if (rank <= FRONTIER_MAX) return 'frontier'
-  if (rank <= STRONG_MAX) return 'strong'
-  if (rank <= MID_MAX) return 'mid'
-  return 'light'
+/** The tier info for a sizeLabel; unknown/blank reads as the lowest tier. */
+export function tierInfoForKey(key: string | null | undefined): TierInfo {
+  return TIERS[(key as SizeLabel)] ?? TIERS.Small
 }
 
-export function tierInfo(tier: ModelTier): TierInfo {
-  return TIERS[tier]
+/** True when `label` is one of the recognized capability tiers. */
+export function isKnownTier(label: string | null | undefined): label is SizeLabel {
+  return !!label && (SIZE_LABELS as readonly string[]).includes(label)
 }
 
-/** Best (smartest) tier among a group's members — the chip a grouped row shows. */
-export function bestTier(ranks: readonly (number | null | undefined)[]): ModelTier {
-  let best: ModelTier = 'light'
-  let bestIdx = TIER_ORDER.indexOf('light')
-  for (const r of ranks) {
-    const idx = TIER_ORDER.indexOf(tierForRank(r))
-    if (idx < bestIdx) { bestIdx = idx; best = TIER_ORDER[idx]! }
+/** The strongest tier among a group's members (by position in TIER_ORDER),
+ *  for the chip a grouped row shows. Blank/unknown labels are ignored. */
+export function bestTierKey(labels: readonly (string | null | undefined)[]): string {
+  let best = ''
+  let bestIdx: number = SIZE_LABELS.length
+  for (const label of labels) {
+    const idx = TIER_ORDER.indexOf(label as SizeLabel)
+    if (idx !== -1 && idx < bestIdx) { bestIdx = idx; best = label as string }
   }
   return best
 }

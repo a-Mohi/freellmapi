@@ -42,7 +42,7 @@ import { EmptyState } from '@/components/empty-state'
 import { GettingStarted } from '@/components/getting-started'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { useModelOnSort } from '@/lib/model-sort'
-import { tierForRank, TIER_ORDER, tierInfo, type ModelTier } from '@/lib/model-tier'
+import { tierInfoForKey, TIER_ORDER } from '@/lib/model-tier'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
@@ -119,7 +119,7 @@ export default function FallbackPage() {
   const filterVision = searchParams.get('vision') === '1'
   const filterTools = searchParams.get('tools') === '1'
   const minContext = Number(searchParams.get('ctx') ?? '0') || 0
-  const tierFilter = (searchParams.get('tier') ?? '') as ModelTier | ''
+  const tierFilter = searchParams.get('tier') ?? ''
   const platformFilter = searchParams.get('platform') ?? ''
 
   // Update one URL param without disturbing the others; a falsy value drops it.
@@ -135,7 +135,7 @@ export default function FallbackPage() {
   const setFilterVision = (fn: (v: boolean) => boolean) => setParam('vision', fn(filterVision) ? '1' : null)
   const setFilterTools = (fn: (v: boolean) => boolean) => setParam('tools', fn(filterTools) ? '1' : null)
   const setMinContext = (v: number) => setParam('ctx', v ? String(v) : null)
-  const setTierFilter = (v: ModelTier | '') => setParam('tier', v)
+  const setTierFilter = (v: string) => setParam('tier', v)
   const setPlatformFilter = (v: string) => setParam('platform', v)
 
   // The table edits the ACTIVE chain, so it is part of this query's identity
@@ -317,9 +317,9 @@ export default function FallbackPage() {
     if (filterVision && !g.members.some(m => m.supportsVision)) return false
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
     if (minContext > 0 && groupMaxContext(g.members) < minContext) return false
-    // Tier filter: a group qualifies when any member sits in the chosen tier,
-    // so a model served by both a frontier and a light provider still shows.
-    if (tierFilter && !g.members.some(m => tierForRank(m.intelligenceRank) === tierFilter)) return false
+    // Tier filter: a group qualifies when any member carries the chosen
+    // capability tier (sizeLabel), matching what the detail page shows.
+    if (tierFilter && !g.members.some(m => m.sizeLabel === tierFilter)) return false
     // Provider filter: keep the group when any of its members is served by the
     // chosen platform, so you can see "everything Groq serves" at a glance.
     if (platformFilter && !g.members.some(m => m.platform === platformFilter)) return false
@@ -711,7 +711,7 @@ export default function FallbackPage() {
                       aria-pressed={tierFilter === tier}
                       className={`px-2.5 py-1 text-xs rounded-lg transition-colors ${tierFilter === tier ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
                     >
-                      {tierInfo(tier).label}
+                      {tierInfoForKey(tier).label}
                     </button>
                   ))}
                 </div>
