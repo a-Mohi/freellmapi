@@ -1,0 +1,12 @@
+﻿const Database = require("better-sqlite3");
+const db = new Database(process.argv[2], { readonly: true });
+const rows = db.prepare("SELECT platform, model_id, display_name, context_window FROM models WHERE enabled=1").all();
+const under = rows.filter(m => (m.context_window ?? 0) < 128000);
+const keep = rows.filter(m => (m.context_window ?? 0) >= 128000);
+console.log("currently enabled:", rows.length);
+console.log("keep (>=128K):", keep.length, "  disable (<128K):", under.length);
+console.log("\n--- WOULD DISABLE (<128K) ---");
+for (const m of under.sort((a,b)=>b.context_window-a.context_window)) console.log(`  ${String(m.context_window??0).padStart(8)}  ${m.platform}:${m.model_id}`);
+console.log("\n--- WOULD KEEP (>=128K) ---");
+for (const m of keep.sort((a,b)=>b.context_window-a.context_window)) console.log(`  ${String(m.context_window).padStart(8)}  ${m.platform}:${m.model_id}`);
+db.close();
