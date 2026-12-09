@@ -70,9 +70,9 @@ function hasAnyWindow(m: LiveBudgetModel): boolean {
 }
 
 function pressureColor(ratio: number): string {
-  if (ratio >= 1) return 'bg-red-500'
-  if (ratio >= 0.8) return 'bg-amber-500'
-  if (ratio >= 0.5) return 'bg-yellow-500/80'
+  if (ratio >= 1) return 'bg-rose-400/80'
+  if (ratio >= 0.8) return 'bg-amber-400/80'
+  if (ratio >= 0.5) return 'bg-yellow-400/60'
   return 'bg-emerald-500/80'
 }
 
@@ -114,7 +114,7 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
       title={`${r.notes ?? r.metric}${reset}${observed}`}
       className={cn(
         'inline-flex max-w-full items-center truncate rounded-full px-2 py-0.5 text-[11px] tabular-nums',
-        low ? 'bg-red-500/10 text-red-600 dark:text-red-400' : 'bg-muted text-muted-foreground',
+        low ? 'bg-rose-500/10 text-rose-500 dark:text-rose-300/80' : 'bg-muted text-muted-foreground',
       )}
     >
       <span className="truncate">{text}</span>
@@ -172,13 +172,13 @@ function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
         {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
       </span>
       {m.pausedUntil ? (
-        <span className="shrink-0 text-[11px] font-medium tabular-nums text-red-600 dark:text-red-400">
+        <span className="shrink-0 text-[11px] font-medium tabular-nums text-amber-600 dark:text-amber-300/90">
           {t('models.liveBudgetPausedUntil', {
             time: new Date(m.pausedUntil).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
           })}
         </span>
       ) : pressure >= 0.8 && (
-        <span className={cn('shrink-0 text-[11px] font-medium tabular-nums', pressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
+        <span className={cn('shrink-0 text-[11px] font-medium tabular-nums', pressure >= 1 ? 'text-rose-500 dark:text-rose-300/80' : 'text-amber-600 dark:text-amber-400/90')}>
           {Math.round(pressure * 100)}%
         </span>
       )}
@@ -218,7 +218,7 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
             title={t('models.liveBudgetPoolTitle')}
             className={cn(
               'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] tabular-nums',
-              p.poolUsage.exhausted ? 'bg-red-500/10 font-medium text-red-600 dark:text-red-400' : 'bg-muted text-muted-foreground',
+              p.poolUsage.exhausted ? 'bg-rose-500/10 font-medium text-rose-500 dark:text-rose-300/80' : 'bg-muted text-muted-foreground',
             )}
           >
             {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : t('models.liveBudgetTodayUtc')}
@@ -227,7 +227,7 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
         )}
         {reported.map(r => <ReportedChip key={r.metric} r={r} />)}
         {maxPressure >= 0.8 && (
-          <span className={cn('text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
+          <span className={cn('text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-rose-500 dark:text-rose-300/80' : 'text-amber-600 dark:text-amber-400/90')}>
             {Math.round(maxPressure * 100)}%
           </span>
         )}

@@ -7,7 +7,7 @@ import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { I18nProvider } from '@/i18n'
 import { LiveBudgetPanel } from './live-budget-panel'
-import type { LiveBudgetData, LiveBudgetModel, LiveBudgetProvider } from '@/lib/routing'
+import { platformColor, type LiveBudgetData, type LiveBudgetModel, type LiveBudgetProvider } from '@/lib/routing'
 
 let root: Root
 let container: HTMLDivElement
@@ -52,6 +52,17 @@ function render(data: LiveBudgetData) {
 const emptyTotals = { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }
 
 describe('LiveBudgetPanel', () => {
+  it('colours custom endpoints by brand (AMD reds, NVIDIA green)', () => {
+    expect(platformColor('custom:https://developer.amd.com.cn/radeon/api/v1')).toBe('#ed1c24')
+    expect(platformColor('custom:https://api.tokenlab.amd.com/v1')).toBe('#b91c1c')
+    expect(platformColor('custom:https://integrate.api.nvidia.com/v1')).toBe('#76b900')
+    expect(platformColor('custom:https://proxy.gonkabroker.com/v1')).toBe('#0d9488')
+    // Unknown hosts still hash; built-ins keep their curated colours.
+    expect(platformColor('custom:https://relay.example/v1')).toMatch(/^hsl\(/)
+    expect(platformColor('nvidia')).toBe('#76b900')
+    expect(platformColor('radeon')).toBe('#ed1c24')
+  })
+
   it('shows AMD daily points in the provider header, model rows inside its section', () => {
     render({
       generatedAtMs: Date.now(),

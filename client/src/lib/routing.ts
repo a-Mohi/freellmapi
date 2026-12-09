@@ -610,6 +610,18 @@ export const platformColors: Record<string, string> = {
 export function platformColor(platform: string): string {
   const known = platformColors[platform]
   if (known) return known
+  // Custom endpoints arrive keyed `custom:<endpoint scope>`: colour them by
+  // the endpoint's brand instead of a hash hue, so the two AMD gateways read
+  // as (different shades of) AMD red and NVIDIA as NVIDIA green.
+  if (platform.startsWith('custom:')) {
+    let host = ''
+    try { host = new URL(platform.slice('custom:'.length)).hostname } catch { /* fall through to hash */ }
+    if (host === 'developer.amd.com.cn') return '#ed1c24'
+    if (host === 'api.tokenlab.amd.com') return '#b91c1c'
+    if (host === 'integrate.api.nvidia.com') return '#76b900'
+    if (host.includes('gonkabroker')) return '#0d9488'
+    if (host.includes('xkiro')) return '#a855f7'
+  }
   // FNV-1a hash → hue 0..359.
   let h = 2166136261
   for (let i = 0; i < platform.length; i++) {
