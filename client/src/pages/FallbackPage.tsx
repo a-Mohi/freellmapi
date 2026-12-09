@@ -141,7 +141,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="mt-3 space-y-2 border-t pt-3">
+    <div className="mt-3 w-full max-w-[440px] space-y-2 border-t pt-3">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
@@ -582,11 +582,11 @@ export default function FallbackPage() {
         {/* Live budget: monthly pools by provider, dynamic rate windows per
             model, and provider-reported balances (incl. AMD points). */}
         {/* Live limits left, routing controls pinned in the right rail */}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_308px]">
-          <div className="min-w-0 xl:col-start-1 xl:row-start-1">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_308px]">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
           </div>
-          <div className="space-y-4 xl:col-start-2 xl:row-span-2 xl:sticky xl:top-16 xl:max-h-[calc(100vh-80px)] xl:overflow-y-auto xl:pr-1 scroll-thin">
+          <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:sticky lg:top-16 lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto lg:pr-1 scroll-thin">
             {/* Strategy selector */}
             <section className="rounded-3xl border bg-card p-5">
               <div className="flex flex-col gap-1 mb-3">
@@ -787,7 +787,7 @@ export default function FallbackPage() {
 
             <PenaltyInspector />
           </div>
-          <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+          <div className="min-w-0 lg:col-start-1 lg:row-start-2">
             {/* Unified routing / fallback table */}
             {isLoading ? (
               <TableSkeleton rows={8} />
