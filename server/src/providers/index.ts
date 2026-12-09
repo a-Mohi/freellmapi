@@ -754,11 +754,33 @@ export function resolveProvider(platform: Platform, baseUrl?: string | null): Ba
   if (platform === 'custom') {
     const trimmed = baseUrl?.trim();
     if (!trimmed) return undefined;
+    // AMD's developer Radeon gateway (developer.amd.com.cn) exposes the
+    // account's daily USD "points" budget at GET <base>/usage
+    // (daily_cost_limit_usd / daily_cost_remaining_usd / daily_reset_at;
+    // live-verified 2026-12-09). Wiring it as the quota probe lets the
+    // existing health-pass polling (#1403, ~15min throttle) keep the points
+    // balance fresh without a dedicated scheduler. TokenLab's gateway has no
+    // /usage route — its budget arrives via response headers instead (see
+    // the `custom` header specs in provider-quota.ts).
+    let quotaProbe: ConstructorParameters<typeof OpenAICompatProvider>[0]['quotaProbe'];
+    try {
+      if (new URL(trimmed).hostname === 'developer.amd.com.cn') {
+        quotaProbe = {
+          url: `${trimmed.replace(/\/+$/, '')}/usage`,
+          metric: 'credits',
+          limitFields: ['daily_cost_limit_usd'],
+          remainingFields: ['daily_cost_remaining_usd'],
+          resetFields: ['daily_reset_at'],
+          notes: 'AMD Radeon daily points budget (USD)',
+        };
+      }
+    } catch { /* Unparsable base URL fails at dispatch; no probe. */ }
     return new OpenAICompatProvider({
       platform: 'custom',
       name: 'Custom (OpenAI-compatible)',
       baseUrl: trimmed,
       timeoutMs: CUSTOM_PROVIDER_TIMEOUT_MS,
+      ...(quotaProbe ? { quotaProbe } : {}),
     });
   }
   return providers.get(platform);

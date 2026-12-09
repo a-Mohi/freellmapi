@@ -136,7 +136,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
         return { success: true }
       }
       if (url === '/api/fallback/routing') return { strategy: 'balanced', scores: [] }
-      if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+      if (url === '/api/fallback/live-budget') return { generatedAtMs: 0, totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }, providers: [] }
       if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
       return {}
     })
@@ -194,7 +194,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
         return { success: true }
       }
       if (url === '/api/fallback/routing') return { strategy: 'balanced', scores: [] }
-      if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+      if (url === '/api/fallback/live-budget') return { generatedAtMs: 0, totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }, providers: [] }
       if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
       return {}
     })
@@ -233,7 +233,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
         throw new Error('server unavailable')
       }
       if (url === '/api/fallback/routing') return { strategy: 'balanced', scores: [] }
-      if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+      if (url === '/api/fallback/live-budget') return { generatedAtMs: 0, totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }, providers: [] }
       if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
       return {}
     })
@@ -271,7 +271,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
         return { success: true }
       }
       if (url === '/api/fallback/routing') return { strategy: 'balanced', scores: [] }
-      if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+      if (url === '/api/fallback/live-budget') return { generatedAtMs: 0, totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }, providers: [] }
       if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
       return {}
     })
@@ -316,7 +316,7 @@ describe('FallbackPage per-model "On" switch persistence (#2024)', () => {
         return { success: true }
       }
       if (url === '/api/fallback/routing') return { strategy: 'balanced', scores: [] }
-      if (url === '/api/fallback/token-usage') return { totalBudget: 0, totalUsed: 0, models: [] }
+      if (url === '/api/fallback/live-budget') return { generatedAtMs: 0, totals: { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }, providers: [] }
       if (url === '/api/fallback/rate-limit-usage') return { rows: [] }
       return {}
     })

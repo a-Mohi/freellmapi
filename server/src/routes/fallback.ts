@@ -18,6 +18,7 @@ import { endpointScopeForBaseUrl, qualifiedModelMemberId } from '../lib/endpoint
 import { overriddenFieldNames } from '../services/model-state.js';
 import { parseModelScope, scopeAllows } from '../lib/model-scope.js';
 import { getQuotaOutlook } from '../services/quota-outlook.js';
+import { getLiveBudget } from '../services/live-budget.js';
 import { getDecisionRoutingStatus, setDecisionRoutingSettings } from '../services/routing-decision.js';
 import { reasoningControlFor } from '../lib/reasoning-control.js';
 
@@ -661,6 +662,15 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
     cappedUsed,
     models: modelBudgets,
   });
+});
+
+// Live budget: the same monthly pool as /token-usage, restructured by
+// provider -> model and joined with dynamic rate windows (RPM/RPH/RPD/TPM/
+// TPD counted from the request ledger) and each provider's own reported
+// balances (quota-API polls + response headers, e.g. AMD's daily USD points
+// budget). Read-only and local: no upstream calls on the poll path.
+fallbackRouter.get('/live-budget', (_req: Request, res: Response) => {
+  res.json(getLiveBudget());
 });
 
 // Per-model time-window rate-limit usage (RPM/RPD/TPM: used vs limit), for the

@@ -76,7 +76,7 @@ function parseHeaderNumber(raw: string | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function parseResetAtFromHeader(raw: string | null, now = Date.now()): string | null {
+export function parseResetAtFromHeader(raw: string | null, now = Date.now()): string | null {
   if (!raw?.trim()) return null;
   const value = raw.trim();
   let milliseconds: number;
@@ -214,7 +214,7 @@ function isSharedPool(platform: Platform): boolean {
   return ['openrouter', 'google', 'groq', 'cerebras', 'sail', 'bai', 'radeon', 'sambanova', 'nvidia', 'mistral', 'cohere', 'cloudflare', 'zhipu', 'ollama', 'kilo', 'pollinations', 'llm7', 'huggingface', 'opencode', 'routeway', 'bazaarlink', 'ainative', 'aion', 'requesty', 'navy', 'nara', 'sealion', 'orcarouter', 'unorouter', 'xkiro', 'anyapi', 'powertokens', 'cheapllm', 'llmkiwi', 'puter', 'modelscope', 'aihorde'].includes(platform);
 }
 
-type HeaderSpec = { metric: QuotaMetric; limit: string; remaining?: string; reset?: string; strategy?: QuotaResetStrategy };
+type HeaderSpec = { metric: QuotaMetric; limit: string; remaining?: string; reset?: string; strategy?: QuotaResetStrategy; notes?: string };
 
 const HEADER_SPECS: Partial<Record<Platform, HeaderSpec[]>> = {
   // The bare headers describe a rate window, not the monthly balance.
@@ -261,6 +261,20 @@ const HEADER_SPECS: Partial<Record<Platform, HeaderSpec[]>> = {
     { metric: 'requests', limit: 'x-ratelimit-limit-user-rpm', remaining: 'x-ratelimit-remaining-user-rpm', reset: 'x-ratelimit-reset', strategy: 'provider_reported' },
     { metric: 'credits', limit: 'x-ratelimit-limit-user-daily-usd', remaining: 'x-ratelimit-remaining-user-daily-usd', reset: 'x-ratelimit-reset-user-daily-usd', strategy: 'provider_reported' },
   ],
+  // Custom endpoints have no platform spec of their own, but AMD's gateways
+  // (developer.amd.com.cn and TokenLab) speak the Radeon header dialect on
+  // every chat response (live-verified 2026-12-09): a per-user RPM window and
+  // a USD "points" budget — daily on the developer endpoint
+  // (`...-daily-usd`, $1/day base tier, resets at Asia/Shanghai midnight),
+  // account budget on TokenLab (`...-budget-usd`, $10). Both credit specs are
+  // listed; whichever header a given endpoint actually sends wins, the other
+  // no-ops (maybeAddObservation ignores an all-null row). Other custom
+  // endpoints simply never send these names.
+  custom: [
+    { metric: 'requests', limit: 'x-ratelimit-limit-user-rpm', remaining: 'x-ratelimit-remaining-user-rpm', reset: 'x-ratelimit-reset-user-rpm', strategy: 'provider_reported' },
+    { metric: 'credits', limit: 'x-ratelimit-limit-user-daily-usd', remaining: 'x-ratelimit-remaining-user-daily-usd', reset: 'x-ratelimit-reset-user-daily-usd', strategy: 'provider_reported', notes: 'USD daily points budget' },
+    { metric: 'credits', limit: 'x-ratelimit-limit-user-budget-usd', remaining: 'x-ratelimit-remaining-user-budget-usd', reset: 'x-ratelimit-reset-user-budget-usd', strategy: 'provider_reported', notes: 'USD budget (points)' },
+  ],
   // ModelScope reportedly returns `modelscope-ratelimit-*`-style headers on
   // authenticated responses. UNCONFIRMED: no real token exists for this
   // platform yet (auth needs an Alibaba Cloud cn-site binding, #581), and the
@@ -295,6 +309,7 @@ function maybeAddObservation(
   remainingRaw: string | null | undefined,
   resetRaw: string | null | undefined,
   strategy: QuotaResetStrategy,
+  notes?: string,
 ): void {
   const limit = parseHeaderNumber(limitRaw);
   const remaining = parseHeaderNumber(remainingRaw ?? null);
@@ -309,6 +324,7 @@ function maybeAddObservation(
     resetStrategy: strategy,
     source: 'header',
     confidence: 1,
+    notes: notes ?? null,
   });
 }
 
@@ -329,7 +345,7 @@ export function parseQuotaObservationsFromResponse(
   const specs = HEADER_SPECS[base.platform];
   if (specs) {
     for (const spec of specs) {
-      maybeAddObservation(observations, base, spec.metric, get(spec.limit), spec.remaining ? get(spec.remaining) : null, spec.reset ? get(spec.reset) : null, spec.strategy ?? 'provider_reported');
+      maybeAddObservation(observations, base, spec.metric, get(spec.limit), spec.remaining ? get(spec.remaining) : null, spec.reset ? get(spec.reset) : null, spec.strategy ?? 'provider_reported', spec.notes);
     }
   }
 

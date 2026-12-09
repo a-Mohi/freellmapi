@@ -299,6 +299,46 @@ describe('provider-quota: parse from response headers (shared parseRetryAfterMs)
     });
   });
 
+  it('parses AMD custom-endpoint headers: per-user RPM plus daily USD points (developer.amd.com.cn)', () => {
+    // Live-verified 2026-12-09 against the developer AMD gateway.
+    const resp = new Response(null, {
+      status: 200,
+      headers: {
+        'x-ratelimit-limit-user-rpm': '20',
+        'x-ratelimit-remaining-user-rpm': '19',
+        'x-ratelimit-limit-user-daily-usd': '1',
+        'x-ratelimit-remaining-user-daily-usd': '0.56500555',
+        'x-ratelimit-used-user-daily-usd': '0.43499445',
+        'x-ratelimit-reset-user-daily-usd': '1796832000',
+      },
+    });
+    const obs = parseQuotaObservationsFromResponse(resp, { platform: 'custom', keyId: 48 });
+    expect(obs.find(o => o.metric === 'requests')).toMatchObject({ limit: 20, remaining: 19 });
+    expect(obs.find(o => o.metric === 'credits')).toMatchObject({
+      limit: 1, remaining: 0.56500555, resetAt: new Date(1796832000 * 1000).toISOString(),
+      notes: 'USD daily points budget',
+    });
+  });
+
+  it('parses TokenLab USD budget headers on custom endpoints', () => {
+    const resp = new Response(null, {
+      status: 200,
+      headers: {
+        'x-ratelimit-limit-user-budget-usd': '10.000000',
+        'x-ratelimit-remaining-user-budget-usd': '7.104350',
+        'x-ratelimit-used-user-budget-usd': '2.895650',
+        'x-ratelimit-reset-user-budget-usd': '1797350470',
+        'x-ratelimit-limit-user-rpm': '20',
+        'x-ratelimit-remaining-user-rpm': '19',
+      },
+    });
+    const obs = parseQuotaObservationsFromResponse(resp, { platform: 'custom', keyId: 51 });
+    expect(obs.find(o => o.metric === 'credits')).toMatchObject({
+      limit: 10, remaining: 7.10435, notes: 'USD budget (points)',
+    });
+    expect(obs.find(o => o.metric === 'requests')).toMatchObject({ limit: 20, remaining: 19 });
+  });
+
   it('uses ElectronHub account headers without inventing per-model credit limits', () => {
     const response = new Response(null, { headers: {
       'x-ratelimit-limit': '5', 'x-ratelimit-remaining': '4', 'x-ratelimit-reset': '1788690000',

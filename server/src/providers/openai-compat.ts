@@ -12,7 +12,7 @@ import { rescueInlineToolCalls } from '../lib/tool-call-rescue.js';
 import { extractThinkFromMessage } from '../lib/think-tags.js';
 import { repairToolArguments, toolSchemaMap } from '../lib/tool-args.js';
 import { invalidToolCallReasons, isToolArgumentValidationEnabled } from '../lib/tool-validate.js';
-import { recordQuotaObservation, recordQuotaObservationsFromResponse, type QuotaObservationContext } from '../services/provider-quota.js';
+import { parseResetAtFromHeader, recordQuotaObservation, recordQuotaObservationsFromResponse, type QuotaObservationContext } from '../services/provider-quota.js';
 import type { QuotaMetric } from '@freellmapi/shared/types.js';
 import { providerTimeoutMs } from '../lib/provider-timeout.js';
 import { isAbortLikeError } from '../lib/error-classify.js';
@@ -198,6 +198,10 @@ export interface QuotaProbeSpec {
   metric: QuotaMetric;
   limitFields: string[];
   remainingFields: string[];
+  /** Optional field carrying the window reset (ISO string or epoch number),
+   *  recorded as the observation's resetAt so the panel can show when the
+   *  balance refills (AMD's /usage daily_reset_at). */
+  resetFields?: string[];
   notes?: string;
 }
 
@@ -875,6 +879,26 @@ export class OpenAICompatProvider extends BaseProvider {
       const limit = pick(spec.limitFields);
       const remaining = pick(spec.remainingFields);
       if (limit === null && remaining === null) return false;
+      const pickReset = (): string | null => {
+        if (!spec.resetFields?.length) return null;
+        for (const obj of scope) {
+          if (!obj || typeof obj !== 'object') continue;
+          for (const f of spec.resetFields) {
+            const v = (obj as Record<string, unknown>)[f];
+            if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+              const ms = v > 1_000_000_000_000 ? v : v > 1_000_000_000 ? v * 1000 : Date.now() + v * 1000;
+              return new Date(ms).toISOString();
+            }
+            if (typeof v === 'string' && v.trim() !== '') {
+              const fromHeader = parseResetAtFromHeader(v);
+              if (fromHeader) return fromHeader;
+              const parsed = Date.parse(v);
+              if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+            }
+          }
+        }
+        return null;
+      };
       const record = recordQuotaObservation({
         platform: this.platform,
         keyId: quotaContext?.keyId,
@@ -884,6 +908,7 @@ export class OpenAICompatProvider extends BaseProvider {
         metric: spec.metric,
         limit,
         remaining,
+        resetAt: pickReset(),
         resetStrategy: 'provider_reported',
         source: 'quota_api',
         statusCode: res.status,

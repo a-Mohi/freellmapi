@@ -136,13 +136,66 @@ export interface TokenUsageData {
   totalBudget: number
   totalUsed: number
   /** Usage from models that contribute to totalBudget (budget > 0), not clamped
-   *  per model. The bar does not read it: summarizeBudget (lib/budget-legend)
-   *  derives used/remaining from the clamped per-model rows, so it also works
-   *  against an older API that does not send this field. */
+   *  per model. Kept for /token-usage consumers; the Models page panel reads
+   *  /live-budget (LiveBudgetData below) instead. */
   cappedUsed?: number
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
   models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number; enabled?: boolean }[]
+}
+
+// ── Live budget (GET /api/fallback/live-budget) ──────────────────────────────
+// The monthly token pool restructured provider -> model, joined with dynamic
+// rate windows (counted from the request ledger) and each provider's own
+// reported balances (quota-API polls + response headers — AMD's daily USD
+// points budget among them). Mirrors server/src/services/live-budget.ts.
+
+export interface LiveBudgetWindow {
+  used: number
+  limit: number | null
+}
+
+export interface LiveBudgetModel {
+  modelDbId: number
+  displayName: string
+  platform: string
+  modelId: string
+  intelligenceRank: number
+  enabled: boolean
+  monthly: { budget: number; used: number; remaining: number }
+  windows: {
+    rpm: LiveBudgetWindow
+    rph: LiveBudgetWindow
+    rpd: LiveBudgetWindow
+    tpm: LiveBudgetWindow
+    tpd: LiveBudgetWindow
+  }
+}
+
+export interface LiveBudgetReported {
+  metric: string
+  limit: number | null
+  remaining: number | null
+  resetAt: string | null
+  source: string
+  observedAt: string | null
+  notes: string | null
+}
+
+export interface LiveBudgetProvider {
+  providerKey: string
+  platform: string
+  label: string
+  endpointScope: string | null
+  monthly: { budget: number; used: number; remaining: number }
+  reported: LiveBudgetReported[]
+  models: LiveBudgetModel[]
+}
+
+export interface LiveBudgetData {
+  generatedAtMs: number
+  totals: { monthlyBudget: number; monthlyUsed: number; monthlyRemaining: number }
+  providers: LiveBudgetProvider[]
 }
 
 // Custom endpoints all share the generic 'custom' platform id, so show the

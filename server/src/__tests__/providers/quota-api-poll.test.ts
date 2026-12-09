@@ -10,7 +10,7 @@ beforeAll(() => {
 });
 
 function makeProvider(spec?: {
-  url: string; metric: 'credits'; limitFields: string[]; remainingFields: string[]; notes?: string;
+  url: string; metric: 'credits'; limitFields: string[]; remainingFields: string[]; resetFields?: string[]; notes?: string;
 }) {
   return new OpenAICompatProvider({
     platform: 'openrouter',
@@ -75,6 +75,33 @@ describe('fetchQuota — provider-reported quota polling (#1403)', () => {
     expect(ok).toBe(true);
     const rows = stateRows();
     expect(rows[0]).toMatchObject({ limit_value: 100, remaining_value: 40 });
+  });
+
+  it('records the window reset from resetFields (AMD /usage daily_reset_at)', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true, status: 200,
+      json: async () => ({
+        daily_cost_limit_usd: 1,
+        daily_cost_remaining_usd: 0.565,
+        daily_reset_at: '2026-12-09T16:00:00.000Z',
+      }),
+    } as any);
+    const provider = resolveProvider('custom', 'https://developer.amd.com.cn/radeon/api/v1')!;
+    const ok = await provider.fetchQuota('k', { platform: 'custom', keyId: 48, quotaPoolKey: 'custom::account' });
+    expect(ok).toBe(true);
+    const row = getDb().prepare(
+      'SELECT limit_value, remaining_value, reset_at FROM provider_quota_state WHERE platform = ?',
+    ).get('custom') as any;
+    expect(row.limit_value).toBe(1);
+    expect(row.remaining_value).toBe(0.565);
+    expect(Date.parse(row.reset_at)).toBe(Date.parse('2026-12-09T16:00:00.000Z'));
+  });
+
+  it('resolveProvider wires the /usage points probe only for the AMD developer host', async () => {
+    const amd = resolveProvider('custom', 'https://developer.amd.com.cn/radeon/api/v1');
+    expect(amd?.hasQuotaProbe).toBe(true);
+    const other = resolveProvider('custom', 'https://api.tokenlab.amd.com/v1');
+    expect(other?.hasQuotaProbe).toBe(false);
   });
 
   it('a provider without a quotaProbe records nothing and does no network', async () => {

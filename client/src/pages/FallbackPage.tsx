@@ -34,7 +34,7 @@ import {
   type RoutingWeights,
   type KeySelectionStrategy,
   type Row,
-  type TokenUsageData,
+  type LiveBudgetData,
 } from '@/lib/routing'
 import { Button } from '@/components/ui/button'
 import { CustomWeightsPopover } from '@/components/custom-weights-popover'
@@ -44,7 +44,7 @@ import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components
 import { useModelOnSort } from '@/lib/model-sort'
 import { tierInfoForKey, TIER_ORDER } from '@/lib/model-tier'
 import { TableSkeleton } from '@/components/ui/skeleton'
-import { TokenUsageBar } from '@/components/token-usage-bar'
+import { LiveBudgetPanel } from '@/components/live-budget-panel'
 import { PageHeader } from '@/components/page-header'
 import { FloatingBar } from '@/components/floating-bar'
 import { ModelsTabs } from '@/components/models-tabs'
@@ -197,9 +197,9 @@ export default function FallbackPage() {
   const setLocalEntries = (entries: FallbackEntry[] | null) =>
     setStaged(entries === null ? null : { profileId: activeProfileId, entries })
 
-  const { data: tokenUsage, dataUpdatedAt: tokenUsageUpdatedAt, refetch: refetchTokenUsage } = useQuery<TokenUsageData>({
-    queryKey: ['fallback', 'token-usage'],
-    queryFn: () => apiFetch('/api/fallback/token-usage'),
+  const { data: liveBudget, dataUpdatedAt: liveBudgetUpdatedAt, refetch: refetchLiveBudget } = useQuery<LiveBudgetData>({
+    queryKey: ['fallback', 'live-budget'],
+    queryFn: () => apiFetch('/api/fallback/live-budget'),
     // Proxy traffic moves the used figures without any dashboard mutation to
     // invalidate this query, so poll it like the routing table (#2030).
     refetchInterval: 30_000,
@@ -496,8 +496,9 @@ export default function FallbackPage() {
         {/* First-run checklist: hides itself once the install has keys + a request */}
         <GettingStarted />
 
-        {/* Monthly token budget — moved to the top */}
-        {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} updatedAt={tokenUsageUpdatedAt} onRefresh={() => { void refetchTokenUsage() }} />}
+        {/* Live budget: monthly pools by provider, dynamic rate windows per
+            model, and provider-reported balances (incl. AMD points). */}
+        {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
 
         {/* Strategy selector */}
         <section className="rounded-3xl border bg-card p-5">
