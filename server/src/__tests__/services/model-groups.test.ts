@@ -72,7 +72,7 @@ describe('groupRows', () => {
     const llama = groups.find(g => g.groupKey === 'llama 3.3 70b');
     expect(llama!.members.map(m => m.model_db_id).sort()).toEqual([6, 7, 8]);
     // The fp8-fast variant normalizes to a DISTINCT key (merge only via override).
-    expect(groups.find(g => g.groupKey === 'llama 3.3 70b fp8 fast')).toBeDefined();
+    expect(groups.find(g => g.groupKey === 'llama 3.3 70b fp 8 fast')).toBeDefined();
   });
 
   it('merges a variant into a base group via an override', () => {
@@ -80,7 +80,7 @@ describe('groupRows', () => {
     const groups = groupRows(catalog(), ov);
     const llama = groups.find(g => g.groupKey === 'llama 3.3 70b');
     expect(llama!.members.map(m => m.model_db_id).sort()).toEqual([6, 7, 8, 9]);
-    expect(groups.find(g => g.groupKey === 'llama 3.3 70b fp8 fast')).toBeUndefined();
+    expect(groups.find(g => g.groupKey === 'llama 3.3 70b fp 8 fast')).toBeUndefined();
   });
 
   it('forces a member out of its group via a split override', () => {

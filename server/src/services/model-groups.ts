@@ -142,7 +142,33 @@ export function stripProviderSuffix(displayName: string): string {
 // "Qwen3 Coder" vs "Qwen3-Coder" group together. Meaningful characters such as
 // '+' are kept, so "Command R" and "Command R+" stay distinct.
 export function normalizeGroupKey(displayName: string): string {
-  return stripProviderSuffix(displayName).toLowerCase().replace(/[\s\-_]+/g, ' ').trim();
+  const base = stripProviderSuffix(displayName).toLowerCase()
+    // Split a letter↔digit boundary so "Qwen3.8" and "Qwen 3.8" agree: insert a
+    // space between a letter and a digit ("qwen3.8" → "qwen 3.8", "27b" stays).
+    .replace(/([a-z])(\d)/g, '$1 $2')
+    .replace(/[\s\-_]+/g, ' ')
+    .trim();
+  return base;
+}
+
+// A grouping key from the raw model_id, which is far more reliable than display
+// names for "same model, different provider": the same model served by Cloudflare
+// and Groq is `@cf/qwen/qwen3.8-27b` vs `qwen/qwen3.8-27b`, and kilo/openrouter
+// both use `nvidia/nemotron-3.5-lightning:free`. Strip the vendor-scoping so those
+// collapse: drop a leading `@cf/`, any `<org>/` prefix, a trailing `:free`, and
+// normalise separators/version dots. This is tried FIRST; the display name is the
+// fallback when two ids genuinely differ (different naming per provider).
+export function normalizeModelIdKey(modelId: string): string {
+  return (modelId ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/^@cf\//, '')
+    .replace(/^[\w.-]+\//, '')     // drop one leading org segment (qwen/, nvidia/, openai/, meta-llama/)
+    .replace(/^[\w.-]+\//, '')     // and a second if @cf/meta/... style after the @cf strip
+    .replace(/:free$/, '')
+    .replace(/[\s_]+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
 }
 
 // A stable, human-friendly slug for the API. Keeps digits and dots ("3.3").
