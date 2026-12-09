@@ -129,10 +129,12 @@ const surfaces: [string, string, (model: string) => Record<string, unknown>][] =
 ];
 
 describe.each(surfaces)('Claude aliases on %s', (_name, path, body) => {
-  it('auto-routes an alias mapped to auto (the default)', async () => {
+  it('routes an alias through its default capability tier (sonnet = Large)', async () => {
     const res = await request('POST', path, body('claude-sonnet-4-5'), authHeaders());
     expect(res.status).toBe(200);
-    expect(lastServedModel()).toBe('alpha-model');
+    // Priority order would pick alpha-model (Small); the default tier pool
+    // for sonnet is Large only, so beta-model serves.
+    expect(lastServedModel()).toBe('beta-model');
   });
 
   it('serves the catalog model the family is pinned to', async () => {

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { classifyClaudeFamily, parseTierSelector, setClaudeModelMap, resolveAnthropicModel } from '../../services/anthropic-map.js';
+import { classifyClaudeFamily, parseTierSelector, setClaudeModelMap, resolveAnthropicModel, getClaudeModelMap } from '../../services/anthropic-map.js';
 import { initDb, getDb } from '../../db/index.js';
 
 beforeEach(() => {
@@ -34,6 +34,11 @@ describe('classifyClaudeFamily', () => {
   it('returns null for a non-Claude concrete catalog id', () => {
     expect(classifyClaudeFamily('llama-3.1-70b')).toBeNull();
   });
+
+  it('classifies the operator-invented bayt/byte small alias', () => {
+    expect(classifyClaudeFamily('claude-bayt-4-5')).toBe('small');
+    expect(classifyClaudeFamily('claude-byte-1')).toBe('small');
+  });
 });
 
 // Tier selectors (`tier:pro|mid|normal`) map a Claude family onto the V17
@@ -42,9 +47,35 @@ describe('classifyClaudeFamily', () => {
 describe('tier selectors in the anthropic model map', () => {
   it('parses tier selector values and rejects other strings', () => {
     expect(parseTierSelector('tier:pro')).toBe('tier:pro');
+    expect(parseTierSelector('tier:medium')).toBe('tier:medium');
+    expect(parseTierSelector('tier:small')).toBe('tier:small');
     expect(parseTierSelector('tier:normal')).toBe('tier:normal');
     expect(parseTierSelector('tier:huge')).toBeNull();
     expect(parseTierSelector('auto')).toBeNull();
+  });
+
+  it('defaults each family to its capability tier when nothing is stored', () => {
+    expect(getClaudeModelMap()).toEqual({
+      default: 'auto',
+      opus: 'tier:pro',
+      sonnet: 'tier:mid',
+      haiku: 'tier:medium',
+      small: 'tier:small',
+    });
+  });
+
+  it('resolves haiku to the Medium pool and bayt to the Small pool by default', () => {
+    const sizeLabelOf = (ids: number[]) => {
+      const ph = ids.map(() => '?').join(', ');
+      return (getDb().prepare(`SELECT DISTINCT size_label FROM models WHERE id IN (${ph})`).all(...ids) as { size_label: string }[])
+        .map(r => r.size_label);
+    };
+    const haiku = resolveAnthropicModel('claude-haiku-4-5');
+    expect(haiku.tierDbIds?.length).toBeGreaterThan(0);
+    expect(sizeLabelOf(haiku.tierDbIds!)).toEqual(['Medium']);
+    const bayt = resolveAnthropicModel('claude-bayt-4-5');
+    expect(bayt.tierDbIds?.length).toBeGreaterThan(0);
+    expect(sizeLabelOf(bayt.tierDbIds!)).toEqual(['Small']);
   });
 
   it('accepts tier selector values in the map', () => {

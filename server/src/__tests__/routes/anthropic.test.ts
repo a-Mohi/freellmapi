@@ -6,6 +6,7 @@ import { addToActiveChain } from '../helpers/chain.js';
 import { encrypt } from '../../lib/crypto.js';
 import { setUnifyEnabled, setUnifyOverrides } from '../../services/model-groups.js';
 import { getRoutingStrategy, setRoutingStrategy, type RoutingStrategy } from '../../services/router.js';
+import { setClaudeModelMap } from '../../services/anthropic-map.js';
 import { mintDashboardToken } from '../helpers/auth.js';
 
 // Anthropic-compatible Messages API (`POST /v1/messages`). These tests drive
@@ -191,6 +192,8 @@ describe('Anthropic-compatible /v1/messages', () => {
   });
 
   it('forwards tool_choice.disable_parallel_tool_use as parallel_tool_calls: false', async () => {
+    // Tool forwarding, not tier routing, is the subject: keep opus on auto.
+    setClaudeModelMap({ opus: 'auto' });
     let captured = mockJson(toolCompletion('get_weather', '{"city":"Karachi"}'));
     await request(app, '/v1/messages', {
       model: 'claude-opus-4-1', max_tokens: 128,
@@ -213,6 +216,7 @@ describe('Anthropic-compatible /v1/messages', () => {
   });
 
   it('forwards the system prompt and tools, returns a tool_use block (stop_reason tool_use)', async () => {
+    setClaudeModelMap({ opus: 'auto' });
     const captured = mockJson(toolCompletion('get_weather', '{"city":"Karachi"}'));
     const { status, body } = await request(app, '/v1/messages', {
       model: 'claude-opus-4-1', max_tokens: 128,
@@ -585,7 +589,7 @@ describe('Anthropic-compatible /v1/messages', () => {
     const put = await send(app, 'PUT', '/api/settings/anthropic-map', { sonnet: groqModel }, { Authorization: `Bearer ${dashToken}` });
     expect(put.status).toBe(200);
     expect(put.body.map.sonnet).toBe(groqModel);
-    expect(put.body.map.opus).toBe('auto'); // untouched families stay auto
+    expect(put.body.map.opus).toBe('tier:pro'); // untouched families keep their capability-tier defaults
 
     // A claude-sonnet-* request now pins to that model: the provider receives it.
     const captured = mockJson(textCompletion('pinned answer'));
@@ -598,10 +602,10 @@ describe('Anthropic-compatible /v1/messages', () => {
     expect(headers.get('x-routed-via')).toBe(`groq/${groqModel}`);
   });
 
-  it('GET /api/settings/anthropic-map returns defaults (all auto) when unset', async () => {
+  it('GET /api/settings/anthropic-map returns capability-tier defaults when unset', async () => {
     const { status, body } = await send(app, 'GET', '/api/settings/anthropic-map', undefined, { Authorization: `Bearer ${dashToken}` });
     expect(status).toBe(200);
-    expect(body.map).toEqual({ default: 'auto', opus: 'auto', sonnet: 'auto', haiku: 'auto' });
+    expect(body.map).toEqual({ default: 'auto', opus: 'tier:pro', sonnet: 'tier:mid', haiku: 'tier:medium', small: 'tier:small' });
   });
 
   // ── Same-model cross-provider failover (#932) ────────────────────────────

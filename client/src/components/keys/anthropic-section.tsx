@@ -6,9 +6,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useI18n } from '@/i18n'
 
 // Claude (Anthropic) model families the mapping editor exposes. Anthropic
-// clients send these names; each maps to "auto" (router picks a free model) or
-// a pinned catalog model. Mirrors services/anthropic-map.ts on the server.
-type ClaudeFamily = 'default' | 'opus' | 'sonnet' | 'haiku'
+// clients send these names; each maps to a capability tier (the default:
+// opus→Frontier, sonnet→Large, haiku→Medium, bayt→Small), "auto" (router
+// picks any free model), or a pinned catalog model. Mirrors
+// services/anthropic-map.ts on the server.
+type ClaudeFamily = 'default' | 'opus' | 'sonnet' | 'haiku' | 'small'
 type AnthropicMap = Record<ClaudeFamily, string>
 interface MappableModel { modelId: string; displayName: string; enabled: boolean }
 const FAMILY_ORDER: { key: ClaudeFamily; labelKey: string }[] = [
@@ -16,6 +18,15 @@ const FAMILY_ORDER: { key: ClaudeFamily; labelKey: string }[] = [
   { key: 'opus', labelKey: 'keys.familyOpus' },
   { key: 'sonnet', labelKey: 'keys.familySonnet' },
   { key: 'haiku', labelKey: 'keys.familyHaiku' },
+  { key: 'small', labelKey: 'keys.familySmall' },
+]
+// Capability-tier selectors (server: TIER_SELECTORS in anthropic-map.ts).
+const TIER_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: 'tier:pro', labelKey: 'keys.anthropicTierPro' },
+  { value: 'tier:mid', labelKey: 'keys.anthropicTierMid' },
+  { value: 'tier:medium', labelKey: 'keys.anthropicTierMedium' },
+  { value: 'tier:small', labelKey: 'keys.anthropicTierSmall' },
+  { value: 'tier:normal', labelKey: 'keys.anthropicTierNormal' },
 ]
 
 // Claude (Anthropic) model mapping: point a Claude / Anthropic SDK client at
@@ -52,6 +63,15 @@ export function AnthropicSection() {
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
   const dirty = !!(draft && mapData?.map && JSON.stringify(draft) !== JSON.stringify(mapData.map))
 
+  // Trigger label for a stored value: tier selectors and auto read as words,
+  // a pinned model shows its display name, anything else shows the raw value.
+  const valueLabel = (v: string): string => {
+    if (v === 'auto') return t('keys.anthropicAuto')
+    const tier = TIER_OPTIONS.find(o => o.value === v)
+    if (tier) return t(tier.labelKey)
+    return modelOptions.find(m => m.modelId === v)?.displayName ?? v
+  }
+
   return (
     <section className="rounded-3xl border bg-card p-5">
       <div className="flex items-start justify-between gap-4 mb-3">
@@ -79,11 +99,14 @@ export function AnthropicSection() {
               value={draft?.[key] ?? 'auto'}
               onValueChange={(v) => setDraft(d => (d ? { ...d, [key]: v } : d))}
             >
-              <SelectTrigger className="w-[320px] max-w-full"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-[320px] max-w-full"><SelectValue>{valueLabel(draft?.[key] ?? 'auto')}</SelectValue></SelectTrigger>
               <SelectContent>
                 <SelectItem value="auto">{t('keys.anthropicAuto')}</SelectItem>
+                {TIER_OPTIONS.map(o => (
+                  <SelectItem key={o.value} value={o.value}>{t(o.labelKey)}</SelectItem>
+                ))}
                 {/* Keep a currently-pinned-but-now-disabled model selectable. */}
-                {draft?.[key] && draft[key] !== 'auto' && !modelOptions.some(m => m.modelId === draft[key]) && (
+                {draft?.[key] && draft[key] !== 'auto' && !draft[key].startsWith('tier:') && !modelOptions.some(m => m.modelId === draft[key]) && (
                   <SelectItem value={draft[key]}>{draft[key]}</SelectItem>
                 )}
                 {modelOptions.map(m => (

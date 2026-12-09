@@ -4,6 +4,7 @@ import { createApp } from '../../app.js';
 import { initDb, getDb, getUnifiedApiKey } from '../../db/index.js';
 import { extractAnthropicCompat, requestsAutoModeReview, safeguardResultsFor } from '../../routes/anthropic.js';
 import { mintDashboardToken } from '../helpers/auth.js';
+import { setClaudeModelMap } from '../../services/anthropic-map.js';
 
 // Upstream safeguard response metadata compatibility (related to #1589).
 //
@@ -249,6 +250,8 @@ describe('Anthropic safeguards passthrough (#1589)', () => {
   });
 
   it('keeps the upstream tool_use id unchanged (no rewriting or prefixing)', async () => {
+    // Tool-id passthrough is the subject, not tier routing: keep opus on auto.
+    setClaudeModelMap({ opus: 'auto' });
     mockJson({
       id: 'chatcmpl-t', object: 'chat.completion', created: 1, model: 'openai/gpt-oss-120b',
       choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: [{ id: 'call_upstream_1', type: 'function', function: { name: 'get_weather', arguments: '{"city":"Karachi"}' } }] }, finish_reason: 'tool_calls' }],

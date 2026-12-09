@@ -92,7 +92,7 @@ async function ids(urlPath = '/v1/models', headers = inference()): Promise<strin
   return response.body.data.map((row: { id: string }) => row.id);
 }
 
-const CLAUDE_ALIASES = ['claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5'];
+const CLAUDE_ALIASES = ['claude-opus-4-5', 'claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-bayt-4-5'];
 
 describe('GET /v1/models ready-only default (#2051)', () => {
   let groqKey = 0;

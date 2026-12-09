@@ -14,33 +14,55 @@ import { getDb, getSetting, setSetting } from '../db/index.js';
 
 const SETTING_KEY = 'anthropic_model_map';
 
-export const CLAUDE_FAMILIES = ['default', 'opus', 'sonnet', 'haiku'] as const;
+export const CLAUDE_FAMILIES = ['default', 'opus', 'sonnet', 'haiku', 'small'] as const;
 export type ClaudeFamily = (typeof CLAUDE_FAMILIES)[number];
 // Each value is either the sentinel 'auto', a catalog model_id, or a tier
-// selector `tier:pro|mid|normal` (see resolveTierModel below).
+// selector `tier:pro|mid|medium|small|normal` (see resolveTierModel below).
 export type AnthropicModelMap = Record<ClaudeFamily, string>;
 
-const DEFAULT_MAP: AnthropicModelMap = { default: 'auto', opus: 'auto', sonnet: 'auto', haiku: 'auto' };
+// Capability-class defaults: each Claude family routes over its size_label
+// tier pool (see TIER_SIZE_LABELS) unless the operator pins a model or picks
+// Auto. `default` (unmatched claude-* names, opusplan) stays fully auto.
+const DEFAULT_MAP: AnthropicModelMap = {
+  default: 'auto',
+  opus: 'tier:pro',
+  sonnet: 'tier:mid',
+  haiku: 'tier:medium',
+  small: 'tier:small',
+};
 
 export const anthropicModelMapSchema = z.object({
   default: z.string().min(1).optional(),
   opus: z.string().min(1).optional(),
   sonnet: z.string().min(1).optional(),
   haiku: z.string().min(1).optional(),
+  small: z.string().min(1).optional(),
 }).strict();
 
 // Tier selectors reuse the V17 intelligence tiers (size_label) as the
-// capability axis: pro → Frontier, mid → Large, normal → Medium+Small.
-export const TIER_SELECTORS = ['tier:pro', 'tier:mid', 'tier:normal'] as const;
+// capability axis: pro → Frontier, mid → Large, medium → Medium,
+// small → Small, normal → Medium+Small (legacy combined selector).
+export const TIER_SELECTORS = ['tier:pro', 'tier:mid', 'tier:medium', 'tier:small', 'tier:normal'] as const;
 export type TierSelector = (typeof TIER_SELECTORS)[number];
 
 const TIER_SIZE_LABELS: Record<Exclude<TierSelector, never>, string[]> = {
   'tier:pro': ['Frontier'],
   'tier:mid': ['Large'],
+  'tier:medium': ['Medium'],
+  'tier:small': ['Small'],
   // normal deliberately absorbs Small too: the bottom of the free pool is
   // still a valid "cheap tier" target, and excluding it would strand the
   // smallest providers.
   'tier:normal': ['Medium', 'Small'],
+};
+
+/** Human label for a tier selector, for discovery display names. */
+export const TIER_SELECTOR_LABELS: Record<TierSelector, string> = {
+  'tier:pro': 'Frontier tier',
+  'tier:mid': 'Large tier',
+  'tier:medium': 'Medium tier',
+  'tier:small': 'Small tier',
+  'tier:normal': 'Medium+Small tier',
 };
 
 export function parseTierSelector(value: string): TierSelector | null {
@@ -54,10 +76,11 @@ export function getClaudeModelMap(): AnthropicModelMap {
   try {
     const p = JSON.parse(raw) as Partial<AnthropicModelMap>;
     return {
-      default: typeof p.default === 'string' && p.default ? p.default : 'auto',
-      opus: typeof p.opus === 'string' && p.opus ? p.opus : 'auto',
-      sonnet: typeof p.sonnet === 'string' && p.sonnet ? p.sonnet : 'auto',
-      haiku: typeof p.haiku === 'string' && p.haiku ? p.haiku : 'auto',
+      default: typeof p.default === 'string' && p.default ? p.default : DEFAULT_MAP.default,
+      opus: typeof p.opus === 'string' && p.opus ? p.opus : DEFAULT_MAP.opus,
+      sonnet: typeof p.sonnet === 'string' && p.sonnet ? p.sonnet : DEFAULT_MAP.sonnet,
+      haiku: typeof p.haiku === 'string' && p.haiku ? p.haiku : DEFAULT_MAP.haiku,
+      small: typeof p.small === 'string' && p.small ? p.small : DEFAULT_MAP.small,
     };
   } catch {
     return { ...DEFAULT_MAP };
@@ -72,6 +95,7 @@ export function setClaudeModelMap(input: unknown): AnthropicModelMap {
     opus: patch.opus ?? current.opus,
     sonnet: patch.sonnet ?? current.sonnet,
     haiku: patch.haiku ?? current.haiku,
+    small: patch.small ?? current.small,
   };
   setSetting(SETTING_KEY, JSON.stringify(next));
   return next;
@@ -85,6 +109,9 @@ export function classifyClaudeFamily(model?: string): ClaudeFamily | null {
   // Claude Code's planning alias is opus-ish by name but must hit the catch-all,
   // so match it before the substring family checks below.
   if (m === 'opusplan' || m === 'opusplan-4') return 'default';
+  // The operator-invented small alias: claude-bayt-* / claude-byte-* route to
+  // the Small capability class.
+  if (m.startsWith('claude') && (m.includes('bayt') || m.includes('byte'))) return 'small';
   if (m.includes('opus')) return 'opus';
   if (m.includes('sonnet')) return 'sonnet';
   if (m.includes('haiku')) return 'haiku';
@@ -191,6 +218,7 @@ export const CLAUDE_FAMILY_ALIASES: { id: string; family: ClaudeFamily; label: s
   { id: 'claude-opus-4-5', family: 'opus', label: 'Opus' },
   { id: 'claude-sonnet-4-5', family: 'sonnet', label: 'Sonnet' },
   { id: 'claude-haiku-4-5', family: 'haiku', label: 'Haiku' },
+  { id: 'claude-bayt-4-5', family: 'small', label: 'Bayt' },
 ];
 
 /** What an OpenAI-wire route should dispatch a listed Claude alias to. */
@@ -222,11 +250,14 @@ export function claudeFamilyDiscoveryEntries(): { id: string; displayName: strin
   const map = getClaudeModelMap();
   return CLAUDE_FAMILY_ALIASES.map(({ id, family, label }) => {
     const target = map[family];
+    const tier = target ? parseTierSelector(target) : null;
     return {
       id,
       displayName: !target || target === 'auto'
         ? `${label} slot (auto-routed to a free model)`
-        : `${label} slot (routed to ${target})`,
+        : tier
+          ? `${label} slot (routed to the ${TIER_SELECTOR_LABELS[tier]})`
+          : `${label} slot (routed to ${target})`,
     };
   });
 }
