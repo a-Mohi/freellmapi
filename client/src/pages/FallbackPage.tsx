@@ -344,8 +344,13 @@ export default function FallbackPage() {
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
     if (minContext > 0 || maxContext > 0) {
       // Window filter: the model's context (largest provider) must fall within
-      // [min, max]; an open end is ignored.
+      // [min, max]; an open end is ignored. A model with NO recorded context
+      // (contextWindow 0/null) cannot be claimed to fall in a bounded window —
+      // it is excluded whenever any bound is set. (Before this, 0 failed only
+      // the lower bound, so every unknown-context model slipped through a max-
+      // only filter and "Any–8K" listed 1M-token Gemini models.)
       const ctx = groupMaxContext(g.members)
+      if (ctx <= 0) return false
       if (minContext > 0 && ctx < minContext) return false
       if (maxContext > 0 && ctx > maxContext) return false
     }
