@@ -211,7 +211,8 @@ export function registerDiscoveredModels(
         displayName: shortModelDisplayName(entry.modelId),
         intelligenceRank: seed.intelligenceRank,
         speedRank: seed.speedRank,
-        sizeLabel: seed.sizeLabel,
+        // Stealth codename models join as Frontier-class (see watch pass).
+        sizeLabel: entry.modelId.trim().toLowerCase().startsWith('stealth/') ? 'Frontier' : seed.sizeLabel,
         contextWindow: entry.contextWindow ?? null,
         vision: entry.vision ? 1 : 0,
         source: DISCOVERED_MODEL_SOURCE,

@@ -141,7 +141,8 @@ export function registerCustomChatModels(
     `).run({
       modelId, displayName, derivedDisplayName, keyId: bindKeyId, tools: toolsParam, vision: visionParam,
       monthlyTokenBudget: budgetParam, tpdLimit: tpdParam, contextWindow: contextParam,
-      intelligenceRank: seed.intelligenceRank, speedRank: seed.speedRank, sizeLabel: seed.sizeLabel,
+      intelligenceRank: seed.intelligenceRank, speedRank: seed.speedRank,
+      sizeLabel: modelId.trim().toLowerCase().startsWith('stealth/') ? 'Frontier' : seed.sizeLabel,
       endpointScope,
     });
 

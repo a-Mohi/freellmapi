@@ -11,6 +11,7 @@ import { endpointScopeForBaseUrl } from '../lib/endpoint-scope.js';
 import { registerDiscoveredModels } from './builtin-model-discovery.js';
 import { registerCustomModels } from './custom-model-register.js';
 import { isCustomModelTombstoned } from './custom-model-tombstone.js';
+import { DISCOVERED_MODEL_SOURCE } from './catalog-sync.js';
 
 // ── Provider model watch: discovery + eligible auto-add (#custom fork) ──────
 //
@@ -114,6 +115,9 @@ export interface WatchPassResult {
   cleared: number;
   /** New confirmed-free models registered + enabled on the chain. */
   added: number;
+  /** Auto-added/stealth models disabled this pass because the provider
+   *  stopped listing them (re-enabled automatically if they return). */
+  removed: number;
   failures: Array<{ platform: string; error: string }>;
 }
 
@@ -194,13 +198,77 @@ async function fetchProviderModels(platform: string, key: KeyRow): Promise<Disco
   );
 }
 
-/** Locally registered model ids for one (platform, endpoint_scope). */
-function registeredIds(db: Db, platform: string, endpointScope: string): Set<string> {
-  return new Set(
-    (db.prepare('SELECT model_id FROM models WHERE platform = ? AND endpoint_scope = ?')
-      .all(platform, endpointScope) as { model_id: string }[])
-      .map(r => r.model_id),
-  );
+/** Locally registered models for one (platform, endpoint_scope), keyed by
+ *  model_id. Carries the row id + enabled flag so a reappearing model the
+ *  removal sync disabled can be re-enabled (see removeDelistedModels). */
+function registeredModels(db: Db, platform: string, endpointScope: string): Map<string, { id: number; enabled: number }> {
+  const map = new Map<string, { id: number; enabled: number }>();
+  for (const r of db.prepare('SELECT id, model_id, enabled FROM models WHERE platform = ? AND endpoint_scope = ?')
+    .all(platform, endpointScope) as { id: number; model_id: string; enabled: number }[]) {
+    map.set(r.model_id, { id: r.id, enabled: r.enabled });
+  }
+  return map;
+}
+
+/** Stealth codename models (`stealth/*`, e.g. Kilo's glyph-cluster): anonymous
+ *  early-access models gateways list before announcing them. They join the
+ *  catalogue automatically as Frontier-class routers — the operator asked
+ *  for stealth models to appear without a manual step. */
+export function isStealthModelId(modelId: string): boolean {
+  return modelId.trim().toLowerCase().startsWith('stealth/');
+}
+
+// ── Delist-removal sync ──────────────────────────────────────────────────────
+// When a provider stops listing a model it had auto-added, the chain row is
+// disabled automatically (models + chain tables), so a delisted model stops
+// being routed to instead of 404ing at runtime. Rows disabled BY THIS sync
+// are tracked in settings so a model that reappears is re-enabled, while a
+// row the operator switched off themselves stays off. Catalog-owned rows
+// (source 'catalog') are left alone — the signed catalog sync owns their
+// lifecycle — except stealth codenames, which are ephemeral by nature.
+const SYNC_DISABLED_SETTING = 'provider_watch_sync_disabled';
+
+function loadSyncDisabled(db: Db): Set<number> {
+  try {
+    const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(SYNC_DISABLED_SETTING) as { value: string } | undefined;
+    const parsed = row?.value ? JSON.parse(row.value) : [];
+    return new Set(Array.isArray(parsed) ? parsed.filter((n): n is number => typeof n === 'number') : []);
+  } catch { return new Set(); }
+}
+
+function saveSyncDisabled(db: Db, set: Set<number>): void {
+  try {
+    db.prepare(`
+      INSERT INTO settings (key, value) VALUES (?, ?)
+      ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    `).run(SYNC_DISABLED_SETTING, JSON.stringify([...set]));
+  } catch { /* settings unavailable: re-enable just won't happen */ }
+}
+
+/** Disable auto-added/stealth rows whose provider stopped listing them. */
+export function removeDelistedModels(
+  db: Db,
+  goneRows: { platform: string; model_id: string; endpoint_scope: string }[],
+  syncDisabled: Set<number>,
+): number {
+  const sel = db.prepare('SELECT id, source, enabled FROM models WHERE platform = ? AND model_id = ? AND endpoint_scope = ?');
+  const offModel = db.prepare('UPDATE models SET enabled = 0 WHERE id = ?');
+  const offChain = db.prepare('UPDATE fallback_config SET enabled = 0 WHERE model_db_id = ?');
+  const offProfiles = db.prepare('UPDATE profile_models SET enabled = 0 WHERE model_db_id = ?');
+  let removed = 0;
+  for (const row of goneRows) {
+    const m = sel.get(row.platform, row.model_id, row.endpoint_scope) as { id: number; source: string; enabled: number } | undefined;
+    if (!m || !m.enabled) continue;
+    if (!isStealthModelId(row.model_id) && m.source !== 'user' && m.source !== DISCOVERED_MODEL_SOURCE) continue;
+    offModel.run(m.id);
+    offChain.run(m.id);
+    offProfiles.run(m.id);
+    syncDisabled.add(m.id);
+    removed++;
+    console.warn(`[provider-model-watch] ${row.platform}/${row.model_id} (scope ${row.endpoint_scope || 'builtin'}) is no longer listed by the provider; removed from the chain (auto re-enable if it returns)`);
+  }
+  if (removed > 0) saveSyncDisabled(db, syncDisabled);
+  return removed;
 }
 
 /**
@@ -247,7 +315,7 @@ export function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
 }
 
 async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
-  const result: WatchPassResult = { platforms: 0, unseen: 0, new: 0, cleared: 0, added: 0, failures: [] };
+  const result: WatchPassResult = { platforms: 0, unseen: 0, new: 0, cleared: 0, added: 0, removed: 0, failures: [] };
   if (!providerModelWatchEnabled()) return result;
 
   ensureWatchTable(db);
@@ -289,6 +357,7 @@ async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
   }
 
   const seenNow = new Set<string>(); // `${platform}\u0000${scope}\u0000${modelId}`
+  const syncDisabled = loadSyncDisabled(db);
   // Platforms this pass got a live model list from. Only these may have their
   // stale observations cleared — a transient failure must not wipe the list.
   const reached = new Set<string>();
@@ -315,7 +384,7 @@ async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
       ? endpointScopeForBaseUrl(usedKey.base_url)
       : '';
     reached.add(`${platform}\u0000${scope}`);
-    const registered = registeredIds(db, platform, scope);
+    const registered = registeredModels(db, platform, scope);
     const decisionIds = new Set(
       (db.prepare("SELECT model_id FROM media_models WHERE platform = ? AND modality = 'decision' AND endpoint_scope = ?")
         .all(platform, scope) as { model_id: string }[])
@@ -330,7 +399,24 @@ async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
     const toAdd: DiscoveredModel[] = [];
 
     for (const model of discovered) {
-      if (registered.has(model.id)) continue;
+      // Listed by the provider right now, registered or not: never "gone".
+      // (Gone-marking below keys off seenNow, and the removal sync rides on
+      // it — a registered model must not be delist-disabled while listed.)
+      seenNow.add(`${platform}\u0000${scope}\u0000${model.id}`);
+      const reg = registered.get(model.id);
+      if (reg) {
+        // Back from a provider delisting: re-enable only rows the removal
+        // sync itself disabled (tracked), never an operator's own switch-off.
+        if (!reg.enabled && syncDisabled.has(reg.id)) {
+          db.prepare('UPDATE models SET enabled = 1 WHERE id = ?').run(reg.id);
+          db.prepare('UPDATE fallback_config SET enabled = 1 WHERE model_db_id = ?').run(reg.id);
+          db.prepare('UPDATE profile_models SET enabled = 1 WHERE model_db_id = ?').run(reg.id);
+          syncDisabled.delete(reg.id);
+          saveSyncDisabled(db, syncDisabled);
+          console.warn(`[provider-model-watch] ${platform}/${model.id} is listed again; re-enabled after provider-removal sync`);
+        }
+        continue;
+      }
       // Media/embedding ids are not chat models; a notification about them
       // would just be noise. Keep the watch to chat. classifyModelId is the
       // fallback for upstreams (Kilo) that ship bare ids with no kind and that
@@ -370,7 +456,11 @@ async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
       const paramTooSmall = paramB != null && paramB < 27;
       const customPriceEligible = platform === 'custom'
         && (model.isFree === true || (model.contextWindow != null && model.contextWindow >= 128000));
-      const priceEligible = platform === 'custom' ? customPriceEligible : model.isFree === true;
+      // Stealth codename models auto-add regardless of the marketplace
+      // free-only rule (they are listed at $0 on the gateways that carry
+      // them; the shared exclusions above still apply).
+      const priceEligible = isStealthModelId(model.id)
+        || (platform === 'custom' ? customPriceEligible : model.isFree === true);
       const tombstoned = platform === 'custom' && isCustomModelTombstoned(db, scope, model.id);
       if (priceEligible && autoAddEnabled() && !contextTooSmall && !paramTooSmall && !tombstoned && classifyModelId(model.id) === undefined && !autoAddExcluded(model.id)) toAdd.push(model);
     }
@@ -400,12 +490,24 @@ async function runProviderModelWatchOnce(db: Db): Promise<WatchPassResult> {
   const markGone = db.prepare(
     'UPDATE provider_model_watch SET gone_at = ? WHERE platform = ? AND model_id = ? AND endpoint_scope = ?',
   );
+  const goneThisPass: { platform: string; model_id: string; endpoint_scope: string }[] = [];
   for (const row of openRows) {
     if (!reached.has(`${row.platform}\u0000${row.endpoint_scope}`)) continue;
     const key = `${row.platform}\u0000${row.endpoint_scope}\u0000${row.model_id}`;
     if (seenNow.has(key)) continue;
     markGone.run(now, row.platform, row.model_id, row.endpoint_scope);
     result.cleared += 1;
+    goneThisPass.push(row);
+  }
+
+  // Delisted by the provider ⇒ out of the chain (auto-added/stealth rows
+  // only; re-enabled automatically if the provider lists them again).
+  if (goneThisPass.length > 0) {
+    try {
+      result.removed = removeDelistedModels(db, goneThisPass, syncDisabled);
+    } catch (err: any) {
+      console.error(`[provider-model-watch] delist removal failed: ${err?.message ?? err}`);
+    }
   }
 
   return result;

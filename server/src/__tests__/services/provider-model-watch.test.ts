@@ -278,4 +278,90 @@ describe('provider model watch', () => {
     process.env.PROVIDER_MODEL_WATCH = 'off';
     expect(startProviderModelWatch(getDb(), { every: vi.fn(), after: vi.fn() } as never)).toBeNull();
   });
+
+  // ── Stealth codename models + provider-delist removal sync ──
+
+  it('auto-adds a stealth model even when not marked free, as Frontier class', async () => {
+    addBuiltinKey('kilo');
+    discover.mockResolvedValue([{ id: 'stealth/glyph-cluster', ownedBy: null, contextWindow: 262144, isFree: false }]);
+    const result = await runProviderModelWatch(getDb());
+    expect(result.added).toBe(1);
+    const row = getDb().prepare("SELECT size_label, enabled, source FROM models WHERE platform='kilo' AND model_id='stealth/glyph-cluster'").get() as any;
+    expect(row.size_label).toBe('Frontier');
+    expect(row.enabled).toBe(1);
+    expect(row.source).toBe('discovered');
+  });
+
+  it('disables an auto-added model when the provider delists it, and re-enables it if it returns', async () => {
+    addCustomKey('https://relay.example/v1');
+    const served = [{ id: 'ephemeral-model', ownedBy: null, contextWindow: 262144, isFree: true }];
+    discover.mockResolvedValue(served);
+    await runProviderModelWatch(getDb());
+    const row1 = getDb().prepare("SELECT id, enabled FROM models WHERE model_id='ephemeral-model'").get() as any;
+    expect(row1.enabled).toBe(1);
+    const chain1 = getDb().prepare('SELECT enabled FROM fallback_config WHERE model_db_id=?').get(row1.id) as any;
+    expect(chain1.enabled).toBe(1);
+
+    // Provider stops listing it: gone in the watch, out of the chain.
+    discover.mockResolvedValue([]);
+    const delist = await runProviderModelWatch(getDb());
+    expect(delist.removed).toBe(1);
+    expect((getDb().prepare('SELECT enabled FROM models WHERE id=?').get(row1.id) as any).enabled).toBe(0);
+    expect((getDb().prepare('SELECT enabled FROM fallback_config WHERE model_db_id=?').get(row1.id) as any).enabled).toBe(0);
+
+    // It reappears: the sync re-enables its own disabling.
+    discover.mockResolvedValue(served);
+    await runProviderModelWatch(getDb());
+    expect((getDb().prepare('SELECT enabled FROM models WHERE id=?').get(row1.id) as any).enabled).toBe(1);
+    expect((getDb().prepare('SELECT enabled FROM fallback_config WHERE model_db_id=?').get(row1.id) as any).enabled).toBe(1);
+  });
+
+  it('does not re-enable a model the operator switched off themselves', async () => {
+    addCustomKey('https://relay.example/v1');
+    const served = [{ id: 'operator-model', ownedBy: null, contextWindow: 262144, isFree: true }];
+    discover.mockResolvedValue(served);
+    await runProviderModelWatch(getDb());
+    const row = getDb().prepare("SELECT id, enabled FROM models WHERE model_id='operator-model'").get() as any;
+    // Operator turns it off BEFORE any delisting.
+    getDb().prepare('UPDATE models SET enabled=0 WHERE id=?').run(row.id);
+    getDb().prepare('UPDATE fallback_config SET enabled=0 WHERE model_db_id=?').run(row.id);
+
+    discover.mockResolvedValue([]);
+    const delist = await runProviderModelWatch(getDb());
+    expect(delist.removed).toBe(0); // already off: nothing for the sync to own
+
+    discover.mockResolvedValue(served);
+    await runProviderModelWatch(getDb());
+    expect((getDb().prepare('SELECT enabled FROM models WHERE id=?').get(row.id) as any).enabled).toBe(0);
+  });
+
+  it('never delist-disables a registered model that the provider still lists', async () => {
+    addBuiltinKey('groq');
+    // Pass 1: unregistered + not free -> watch row only, no registration.
+    discover.mockResolvedValue([{ id: 'still-live-model', ownedBy: null, contextWindow: 262144, isFree: false }]);
+    await runProviderModelWatch(getDb());
+    expect(registeredIds()).not.toContain('still-live-model');
+    // Operator registers it by hand (source user, enabled).
+    getDb().prepare(`
+      INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, enabled, source)
+      VALUES ('groq', 'still-live-model', 'Still Live', 10, 10, 'Large', 1, 'user')
+    `).run();
+    // Pass 2: still listed. The pre-existing watch row must not mark it gone.
+    const result = await runProviderModelWatch(getDb());
+    expect(result.removed).toBe(0);
+    expect((getDb().prepare("SELECT enabled FROM models WHERE model_id='still-live-model'").get() as any).enabled).toBe(1);
+  });
+
+  it('leaves catalog-owned rows alone when the provider delists them', async () => {
+    addBuiltinKey('groq');
+    getDb().prepare(`
+      INSERT INTO models (platform, model_id, display_name, intelligence_rank, speed_rank, size_label, enabled, source)
+      VALUES ('groq', 'catalog-model', 'Catalog Model', 10, 10, 'Large', 1, 'catalog')
+    `).run();
+    discover.mockResolvedValue([{ id: 'catalog-model', ownedBy: null, contextWindow: 262144, isFree: true }]);
+    await runProviderModelWatch(getDb());
+    discover.mockResolvedValue([]);
+    await runProviderModelWatch(getDb());
+    expect((getDb().prepare("SELECT enabled FROM models WHERE model_id='catalog-model'").get() as any).enabled).toBe(1);
+  });
 });
