@@ -72,12 +72,12 @@ const queryClient = new QueryClient({
 })
 
 const navItems = [
-  { to: '/playground', labelKey: 'nav.playground' },
-  { to: '/keys', labelKey: 'nav.keys' },
   { to: '/models', labelKey: 'nav.models' },
   { to: '/agents', labelKey: 'nav.agents' },
   { to: '/analytics', labelKey: 'nav.analytics' },
   { to: '/logs', labelKey: 'nav.logs' },
+  { to: '/playground', labelKey: 'nav.playground' },
+  { to: '/keys', labelKey: 'nav.keys' },
 ]
 
 // The modality pages behind "Models"; surfaced in the nav dropdown and
