@@ -299,6 +299,16 @@ export function groupMaxContext(members: Row[]): number {
   return Math.max(0, ...members.map(m => m.contextWindow ?? 0))
 }
 
+// The SMALLEST context window across a logical model's providers — the context
+// a request is guaranteed on whichever provider serves it. A model on one 1M
+// provider and one 8K provider only has a "common" 8K. Zeros (unknown) are
+// ignored so an unrecorded provider does not drag the whole group to 0; an
+// all-unknown group reads 0.
+export function groupMinContext(members: Row[]): number {
+  const known = members.map(m => m.contextWindow ?? 0).filter(v => v > 0)
+  return known.length ? Math.min(...known) : 0
+}
+
 // For models with no monthly token budget, surface their rate quota instead.
 // Strips the catalog's decorative bits ("free · ", " per IP", "~", "?") so e.g.
 // "free · 40 RPM" → "40 RPM", "free · 200/hr per IP" → "200/hr", "~? (anon)" →
