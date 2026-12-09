@@ -90,6 +90,23 @@ export function autoAddEnabled(): boolean {
   return !(raw === 'off' || raw === '0' || raw === 'false' || raw === 'disabled');
 }
 
+/** Models the auto-add must NEVER register, regardless of the provider marking
+ *  them free. These are families the operator removed from the catalogue on
+ *  purpose (Gemma, robotics, tiny toys) — re-adding them every pass silently
+ *  undid that cleanup. Extend via PROVIDER_MODEL_WATCH_EXCLUDE (comma-separated
+ *  regex fragments) in addition to this base list. */
+const AUTO_ADD_EXCLUDE_BASE = /\bgemma\b|\brobotics\b/i;
+export function autoAddExcluded(id: string): boolean {
+  if (AUTO_ADD_EXCLUDE_BASE.test(id)) return true;
+  const extra = process.env.PROVIDER_MODEL_WATCH_EXCLUDE?.trim();
+  if (extra) {
+    for (const frag of extra.split(',').map(s => s.trim()).filter(Boolean)) {
+      try { if (new RegExp(frag, 'i').test(id)) return true; } catch { /* ignore bad regex */ }
+    }
+  }
+  return false;
+}
+
 export interface WatchPassResult {
   platforms: number;
   /** Models reported by /models that are NOT registered locally. */
@@ -320,7 +337,7 @@ export async function runProviderModelWatch(db: Db): Promise<WatchPassResult> {
       // skip ids the classifier recognises as media, in case a stale binary or a
       // parser gap let one through — a music/video/embedding model must never be
       // auto-enabled as a chat router.
-      if (model.isFree === true && autoAddEnabled() && classifyModelId(model.id) === undefined) toAdd.push(model);
+      if (model.isFree === true && autoAddEnabled() && classifyModelId(model.id) === undefined && !autoAddExcluded(model.id)) toAdd.push(model);
     }
 
     // Register the confirmed-free ones as enabled routers on the chain. The
