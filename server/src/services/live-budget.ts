@@ -36,6 +36,10 @@ export interface LiveBudgetModel {
   /** False when the chain row is switched off: still listed (dimmed), but its
    *  budget is not part of the provider/overall totals. */
   enabled: boolean;
+  /** Soonest active cooldown expiry (ISO) when this model is currently
+   *  benched on its key, else null. A paused model has no headroom however
+   *  idle its window counters look — the bar must show it depleted. */
+  pausedUntil: string | null;
   monthly: { budget: number; used: number; remaining: number };
   windows: {
     rpm: LiveBudgetWindow;
@@ -59,6 +63,18 @@ export interface LiveBudgetReported {
   notes: string | null;
 }
 
+/** A shared-pool allowance metered across every model of a provider, counted
+ *  from this gateway's own request ledger: Kilo's anonymous 200 requests/hour
+ *  per IP, OpenRouter's free-models-per-day pool. `exhausted` also reflects
+ *  an active pool bench, which can trip before the local count reaches the
+ *  cap (other callers behind the same IP/account count too). */
+export interface LiveBudgetPoolUsage {
+  used: number;
+  limit: number;
+  window: 'hour' | 'day';
+  exhausted: boolean;
+}
+
 export interface LiveBudgetProvider {
   /** Stable identity: the platform, or `custom:<endpoint scope>` per custom
    *  endpoint so two AMD gateways never merge into one bucket. */
@@ -68,6 +84,8 @@ export interface LiveBudgetProvider {
   endpointScope: string | null;
   monthly: { budget: number; used: number; remaining: number };
   reported: LiveBudgetReported[];
+  /** Present only for providers with a known shared pool (kilo, openrouter). */
+  poolUsage?: LiveBudgetPoolUsage;
   models: LiveBudgetModel[];
 }
 
@@ -121,6 +139,7 @@ interface ModelRow {
   tpm_limit: number | null;
   tpd_limit: number | null;
   endpoint_scope: string;
+  key_id: number | null;
 }
 
 interface WindowRow {
@@ -240,7 +259,7 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
     ? db.prepare(`
         SELECT m.id as model_db_id, m.platform, m.model_id, m.display_name, m.monthly_token_budget,
                pm.enabled, m.intelligence_rank,
-               m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.endpoint_scope
+               m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.endpoint_scope, m.key_id
           FROM profile_models pm
           JOIN models m ON m.id = pm.model_db_id
          WHERE pm.profile_id = ? AND m.enabled = 1
@@ -249,7 +268,7 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
     : db.prepare(`
         SELECT m.id as model_db_id, m.platform, m.model_id, m.display_name, m.monthly_token_budget,
                fc.enabled, m.intelligence_rank,
-               m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.endpoint_scope
+               m.rpm_limit, m.rpd_limit, m.tpm_limit, m.tpd_limit, m.endpoint_scope, m.key_id
           FROM fallback_config fc
           JOIN models m ON m.id = fc.model_db_id
          WHERE m.enabled = 1
@@ -284,6 +303,43 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
     monthStart,
   ) as WindowRow[];
   const windowsByModel = new Map(windowRows.map(r => [r.model_db_id, r]));
+
+  // ── Active cooldowns: a benched model has no headroom, whatever its
+  // window counters say (the OpenRouter :free pool bench is the archetype:
+  // window ratios look idle while every :free model is paused to midnight).
+  const cooldownByModelKey = new Map<string, number>();
+  const cooldownByModel = new Map<string, number>();
+  for (const r of db.prepare(`
+    SELECT platform, model_id, key_id, MIN(expires_at_ms) AS exp
+      FROM rate_limit_cooldowns WHERE expires_at_ms > ?
+     GROUP BY platform, model_id, key_id
+  `).all(now) as { platform: string; model_id: string; key_id: number; exp: number }[]) {
+    const mk = `${r.platform}:${r.model_id}:${r.key_id}`;
+    cooldownByModelKey.set(mk, Math.min(cooldownByModelKey.get(mk) ?? Infinity, r.exp));
+    const ak = `${r.platform}:${r.model_id}`;
+    cooldownByModel.set(ak, Math.min(cooldownByModel.get(ak) ?? Infinity, r.exp));
+  }
+  const pausedUntilFor = (m: ModelRow): string | null => {
+    const exp = m.key_id != null
+      ? cooldownByModelKey.get(`${m.platform}:${m.model_id}:${m.key_id}`)
+      : cooldownByModel.get(`${m.platform}:${m.model_id}`);
+    return exp != null ? new Date(exp).toISOString() : null;
+  };
+
+  // ── Shared-pool usage from the request ledger ──
+  const countRequests = (where: string, ...params: unknown[]): number =>
+    (db.prepare(`SELECT COUNT(*) AS c FROM requests WHERE ${where}`).get(...params) as { c: number }).c;
+  const kiloPoolUsed = countRequests(
+    "platform = 'kilo' AND status IN ('success', 'error') AND created_at >= ?",
+    sqliteUtc(now - HOUR_MS),
+  );
+  const orPoolUsed = countRequests(
+    "platform = 'openrouter' AND model_id LIKE '%:free' AND status IN ('success', 'error') AND created_at >= ?",
+    `${new Date(now).toISOString().slice(0, 10)} 00:00:00`,
+  );
+  const orCapRaw = Number(process.env.OPENROUTER_FREE_DAILY_CAP);
+  const orCap = Number.isFinite(orCapRaw) && orCapRaw > 0 ? Math.floor(orCapRaw) : 50;
+  const orPoolBenched = [...cooldownByModel.entries()].some(([k]) => k.startsWith('openrouter:') && k.endsWith(':free'));
 
   // ── Monthly budgets: identical math to /token-usage ──
   const modelsForProvider = (m: ModelRow): ProviderInfo | undefined => {
@@ -346,6 +402,13 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
         endpointScope: info.endpointScope,
         monthly: { budget: 0, used: 0, remaining: 0 },
         reported: reportedForProvider(reportedByProvider.get(info.providerKey) ?? [], now),
+        // Shared pools metered across the provider's models (see header):
+        // Kilo's anonymous 200 req/hour per IP, OpenRouter's :free daily cap.
+        poolUsage: info.platform === 'kilo'
+          ? { used: kiloPoolUsed, limit: 200, window: 'hour', exhausted: kiloPoolUsed >= 200 }
+          : info.platform === 'openrouter'
+            ? { used: orPoolUsed, limit: orCap, window: 'day', exhausted: orPoolUsed >= orCap || orPoolBenched }
+            : undefined,
         models: [],
       };
       providers.set(info.providerKey, p);
@@ -370,6 +433,7 @@ export function getLiveBudget(now = Date.now()): LiveBudgetResponse {
       modelId: m.model_id,
       intelligenceRank: m.intelligence_rank,
       enabled,
+      pausedUntil: pausedUntilFor(m),
       monthly: { budget, used, remaining },
       windows: {
         rpm: { used: w ? Number(w.rpm_used) : 0, limit: m.rpm_limit },

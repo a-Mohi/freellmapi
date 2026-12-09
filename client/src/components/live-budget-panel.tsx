@@ -41,8 +41,11 @@ function fmtWindow(kind: WindowKind, n: number): string {
   return String(Math.round(n))
 }
 
-/** Highest used/limit ratio across a model's windows, or 0 when it has none. */
+/** Highest used/limit ratio across a model's windows, or 0 when it has none.
+ *  A currently-benched (paused) model is at full pressure by definition —
+ *  its window counters can look idle while a pool bench holds it out. */
 function pressureOf(m: LiveBudgetModel): number {
+  if (m.pausedUntil) return 1
   let best = 0
   for (const kind of WINDOW_ORDER) {
     const w = m.windows[kind]
@@ -187,6 +190,7 @@ function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
 }
 
 function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
+  const { t, locale } = useI18n()
   const pressure = pressureOf(m)
   return (
     <div
@@ -198,7 +202,13 @@ function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
       </span>
-      {pressure >= 0.8 && (
+      {m.pausedUntil ? (
+        <span className="shrink-0 text-[11px] font-medium tabular-nums text-red-600 dark:text-red-400">
+          {t('models.liveBudgetPausedUntil', {
+            time: new Date(m.pausedUntil).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }),
+          })}
+        </span>
+      ) : pressure >= 0.8 && (
         <span className={cn('shrink-0 text-[11px] font-medium tabular-nums', pressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
           {Math.round(pressure * 100)}%
         </span>
@@ -234,6 +244,18 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
           {p.models.filter(m => m.enabled).length} {t('models.liveBudgetModels')}
         </span>
         <span className="flex-1" />
+        {p.poolUsage && (
+          <span
+            title={t('models.liveBudgetPoolTitle')}
+            className={cn(
+              'inline-flex items-center rounded-full px-2 py-0.5 text-[11px] tabular-nums',
+              p.poolUsage.exhausted ? 'bg-red-500/10 font-medium text-red-600 dark:text-red-400' : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {p.poolUsage.used}/{p.poolUsage.limit} {p.poolUsage.window === 'hour' ? t('models.liveBudgetThisHour') : t('models.liveBudgetTodayUtc')}
+            {p.poolUsage.exhausted && ` · ${t('models.liveBudgetPoolExhausted')}`}
+          </span>
+        )}
         {reported.map(r => <ReportedChip key={r.metric} r={r} />)}
         {maxPressure >= 0.8 && (
           <span className={cn('text-[11px] font-medium tabular-nums', maxPressure >= 1 ? 'text-red-600 dark:text-red-400' : 'text-amber-600 dark:text-amber-500')}>
@@ -327,9 +349,13 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         if (!tight) continue
         rows.push({
           key: m.modelDbId,
-          title: `${m.displayName} (${providerName(p)}): ${tight.kind.toUpperCase()} ${fmtWindow(tight.kind, tight.used)}/${fmtWindow(tight.kind, tight.limit)} used`,
+          title: m.pausedUntil
+            ? `${m.displayName} (${providerName(p)}): paused until ${new Date(m.pausedUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+            : `${m.displayName} (${providerName(p)}): ${tight.kind.toUpperCase()} ${fmtWindow(tight.kind, tight.used)}/${fmtWindow(tight.kind, tight.limit)} used`,
           color: platformColor(p.providerKey),
-          headroom: Math.max(0, 1 - tight.ratio),
+          // A benched model contributes no headroom, however idle its
+          // window counters look.
+          headroom: m.pausedUntil ? 0 : Math.max(0, 1 - tight.ratio),
         })
       }
     }

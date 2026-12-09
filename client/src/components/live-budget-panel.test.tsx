@@ -197,6 +197,38 @@ describe('LiveBudgetPanel', () => {
     expect(idle + hot).toBeCloseTo(100, 5)
   })
 
+  it('shows a paused model as depleted in the bar and labelled in its row', () => {
+    const until = new Date(Date.now() + 30 * 60_000).toISOString()
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        models: [
+          model({ modelDbId: 1, displayName: 'Live Model', windows: { ...noWindows(), rpm: win(0, 30) } }),
+          model({ modelDbId: 2, displayName: 'Paused Model', intelligenceRank: 2, pausedUntil: until, windows: { ...noWindows(), rpm: win(0, 30) } }),
+        ],
+      })],
+    })
+    const seg = [...container.querySelectorAll('div[title]')].find(d => (d as HTMLElement).title.includes('Paused Model')) as HTMLElement
+    expect(seg).toBeTruthy()
+    expect(parseFloat(seg.style.width)).toBe(0)
+    expect(container.textContent).toContain('Paused until')
+  })
+
+  it('shows shared-pool usage in the provider header', () => {
+    render({
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        providerKey: 'kilo', platform: 'kilo', label: 'kilo',
+        poolUsage: { used: 137, limit: 200, window: 'hour', exhausted: false },
+        models: [model({ displayName: 'Kilo Model', platform: 'kilo', windows: { ...noWindows(), rpm: win(1, 30) } })],
+      })],
+    })
+    expect(container.textContent).toContain('137/200')
+    expect(container.textContent).toContain('this hour')
+  })
+
   it('hides zero-info reported chips ("0 left" with no limit)', () => {
     render({
       generatedAtMs: Date.now(),

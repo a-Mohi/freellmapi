@@ -162,6 +162,8 @@ export interface LiveBudgetModel {
   modelId: string
   intelligenceRank: number
   enabled: boolean
+  /** Soonest active cooldown expiry (ISO) while benched, else null/absent. */
+  pausedUntil?: string | null
   monthly: { budget: number; used: number; remaining: number }
   windows: {
     rpm: LiveBudgetWindow
@@ -182,6 +184,13 @@ export interface LiveBudgetReported {
   notes: string | null
 }
 
+export interface LiveBudgetPoolUsage {
+  used: number
+  limit: number
+  window: 'hour' | 'day'
+  exhausted: boolean
+}
+
 export interface LiveBudgetProvider {
   providerKey: string
   platform: string
@@ -189,6 +198,8 @@ export interface LiveBudgetProvider {
   endpointScope: string | null
   monthly: { budget: number; used: number; remaining: number }
   reported: LiveBudgetReported[]
+  /** Shared-pool meter (Kilo hourly, OpenRouter free daily), when known. */
+  poolUsage?: LiveBudgetPoolUsage
   models: LiveBudgetModel[]
 }
 

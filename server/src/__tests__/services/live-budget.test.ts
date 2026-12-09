@@ -179,6 +179,50 @@ describe('getLiveBudget', () => {
     expect(groq2.reported[0]).toMatchObject({ metric: 'requests', limit: 6000, remaining: 5000 });
   });
 
+  it('exposes pausedUntil from active cooldowns, keyed to the row\'s own key', () => {
+    const now = Date.now();
+    const groqKey = addKey('groq', null);
+    const paused = addModel('groq', 'paused-model', { rank: 1 });
+    addModel('groq', 'live-model', { rank: 2 });
+    const expiry = now + 30 * MIN;
+    getDb().prepare(`
+      INSERT INTO rate_limit_cooldowns (platform, model_id, key_id, expires_at_ms, source, set_at_ms)
+      VALUES ('groq', 'paused-model', ?, ?, 'heuristic', ?)
+    `).run(groqKey, expiry, now);
+
+    const live = getLiveBudget(now);
+    const groq = live.providers.find(p => p.providerKey === 'groq')!;
+    const byName = new Map(groq.models.map(m => [m.modelId, m]));
+    expect(byName.get('paused-model')!.pausedUntil).toBe(new Date(expiry).toISOString());
+    expect(byName.get('live-model')!.pausedUntil).toBeNull();
+    void paused;
+  });
+
+  it('meters the Kilo hourly pool and the OpenRouter daily free pool from the ledger', () => {
+    const now = Date.now();
+    const kiloKey = addKey('kilo', null);
+    const kiloModel = addModel('kilo', 'kilo-auto/free', { rank: 1 });
+    addRequest('kilo', 'kilo-auto/free', kiloModel, now - 5 * MIN, { keyId: kiloKey });
+    addRequest('kilo', 'kilo-auto/free', kiloModel, now - 10 * MIN, { keyId: kiloKey });
+    addRequest('kilo', 'kilo-auto/free', kiloModel, now - 2 * HOUR, { keyId: kiloKey }); // outside the hour
+    addRequest('kilo', 'kilo-auto/free', kiloModel, now - 1 * MIN, { keyId: kiloKey, status: 'error' });
+
+    const orKey = addKey('openrouter', null);
+    const orModel = addModel('openrouter', 'acme/model:free', { rank: 1 });
+    for (let i = 0; i < 3; i++) addRequest('openrouter', 'acme/model:free', orModel, now - i * 1000, { keyId: orKey });
+
+    process.env.OPENROUTER_FREE_DAILY_CAP = '3';
+    try {
+      const live = getLiveBudget(now);
+      const kilo = live.providers.find(p => p.providerKey === 'kilo')!;
+      expect(kilo.poolUsage).toMatchObject({ used: 3, limit: 200, window: 'hour', exhausted: false });
+      const or = live.providers.find(p => p.providerKey === 'openrouter')!;
+      expect(or.poolUsage).toMatchObject({ used: 3, limit: 3, window: 'day', exhausted: true });
+    } finally {
+      delete process.env.OPENROUTER_FREE_DAILY_CAP;
+    }
+  });
+
   it('lists chain-disabled models dimmed but out of the totals', () => {
     const now = Date.now();
     addKey('groq', null);
