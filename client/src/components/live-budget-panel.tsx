@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import {
@@ -131,6 +131,37 @@ function meaningfulReported(r: LiveBudgetReported): boolean {
   return r.remaining != null && r.remaining > 0
 }
 
+/** A tiny live line graph of pressure over recent polls: rises as usage
+ *  approaches the limit. Values are ratios (0..1+, clamped for display);
+ *  color follows the CURRENT pressure. */
+function Sparkline({ values, width = 112, height = 26, className }: {
+  values: number[]
+  width?: number
+  height?: number
+  className?: string
+}) {
+  const current = values.length ? values[values.length - 1] : 0
+  const cls = current >= 1 ? 'text-red-500' : current >= 0.8 ? 'text-amber-500' : current >= 0.5 ? 'text-yellow-500' : 'text-emerald-500'
+  const pts = values.length >= 2
+    ? values.map((v, i) => `${(i / (values.length - 1)) * width},${height - 2 - Math.min(1, Math.max(0, v)) * (height - 4)}`).join(' ')
+    : `0,${height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)} ${width},${height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)}`
+  const area = `M0,${height} L${pts.split(' ').join(' L')} L${width},${height} Z`
+  return (
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      width={width}
+      height={height}
+      className={cn('shrink-0', cls, className)}
+      aria-hidden
+      data-testid="sparkline"
+    >
+      <path d={area} fill="currentColor" opacity={0.14} stroke="none" />
+      <polyline points={pts} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
+      <circle cx={width} cy={height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)} r={2.2} fill="currentColor" />
+    </svg>
+  )
+}
+
 function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
   if (w.limit == null && w.used <= 0) return null
   const ratio = w.limit != null && w.limit > 0 ? w.used / w.limit : null
@@ -155,7 +186,7 @@ function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
   )
 }
 
-function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
+function ModelRow({ m, color, spark }: { m: LiveBudgetModel; color: string; spark?: number[] }) {
   const pressure = pressureOf(m)
   return (
     <div
@@ -164,6 +195,7 @@ function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
     >
       <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
       <span className="min-w-0 flex-1 truncate text-xs" title={m.displayName}>{m.displayName}</span>
+      {spark && spark.length > 0 && <Sparkline values={spark} width={64} height={16} />}
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {WINDOW_ORDER.map(kind => <WindowCell key={kind} kind={kind} w={m.windows[kind]} />)}
       </span>
@@ -176,7 +208,7 @@ function ModelRow({ m, color }: { m: LiveBudgetModel; color: string }) {
   )
 }
 
-function ProviderSection({ p }: { p: LiveBudgetProvider }) {
+function ProviderSection({ p, sparkByModel }: { p: LiveBudgetProvider; sparkByModel?: Map<number, number[]> }) {
   const { t } = useI18n()
   const color = platformColor(p.providerKey)
   const name = providerName(p)
@@ -214,8 +246,8 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
 
       {open && (
         <div className="pb-2 pl-[18px]">
-          {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
-          {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} />)}
+          {sorted.map(m => <ModelRow key={m.modelDbId} m={m} color={color} spark={sparkByModel?.get(m.modelDbId)} />)}
+          {offModels.map(m => <ModelRow key={m.modelDbId} m={m} color={color} spark={sparkByModel?.get(m.modelDbId)} />)}
           {withoutWindows.length > 0 && (
             <p className="pt-1.5 text-[11px] text-muted-foreground" title={t('models.liveBudgetNoWindowsTitle')}>
               {t('models.liveBudgetNoWindows', { count: withoutWindows.length })}
@@ -266,6 +298,28 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
     return best
   }, [data])
 
+  // Pressure history sampled on every poll (30s): overall tightest ratio for
+  // the header line graph, per-model series for the row sparklines. Deduped
+  // by the payload timestamp so re-renders don't double-sample.
+  const [history, setHistory] = useState<{ at: number; overall: number[]; byModel: Map<number, number[]> }>(
+    () => ({ at: 0, overall: [], byModel: new Map() }),
+  )
+  useEffect(() => {
+    setHistory(prev => {
+      if (prev.at === data.generatedAtMs) return prev
+      const byModel = new Map(prev.byModel)
+      let overall = 0
+      for (const p of data.providers) {
+        for (const m of p.models) {
+          const pr = pressureOf(m)
+          if (m.enabled) overall = Math.max(overall, pr)
+          byModel.set(m.modelDbId, [...(byModel.get(m.modelDbId) ?? []), pr].slice(-40))
+        }
+      }
+      return { at: data.generatedAtMs, overall: [...prev.overall, overall].slice(-80), byModel }
+    })
+  }, [data])
+
   return (
     <section className="rounded-3xl border bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -279,6 +333,9 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           )}
         </div>
         <div className="flex items-center gap-2">
+          {tightest && tightest.tight.ratio > 0 && (
+            <Sparkline values={history.overall} width={132} height={26} />
+          )}
           {tightest && tightest.tight.ratio > 0 && (
             <span
               className={cn(
@@ -313,7 +370,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
       </p>
 
       <div className="mt-2">
-        {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
+        {providers.map(p => <ProviderSection key={p.providerKey} p={p} sparkByModel={history.byModel} />)}
       </div>
     </section>
   )

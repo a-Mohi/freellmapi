@@ -158,6 +158,24 @@ describe('LiveBudgetPanel', () => {
     expect(row).toBeTruthy()
   })
 
+  it('draws a live sparkline that rises as pressure grows', () => {
+    const mk = (used: number, at: number): LiveBudgetData => ({
+      generatedAtMs: at,
+      totals: emptyTotals,
+      providers: [provider({
+        models: [model({ displayName: 'Climber', windows: { ...noWindows(), rpd: win(used, 33) } })],
+      })],
+    })
+    render(mk(8, 1000))
+    render(mk(16, 2000))
+    const sparks = container.querySelectorAll('[data-testid="sparkline"]')
+    expect(sparks.length).toBeGreaterThanOrEqual(2) // header trend + per-model trend
+    const pts = sparks[0].querySelector('polyline')!.getAttribute('points')!.trim().split(/\s+/).map(p => p.split(',').map(Number))
+    expect(pts.length).toBeGreaterThanOrEqual(2)
+    // Line rises (screen y decreases) as usage approaches the limit.
+    expect(pts[pts.length - 1]![1]).toBeLessThan(pts[0]![1])
+  })
+
   it('hides zero-info reported chips ("0 left" with no limit)', () => {
     render({
       generatedAtMs: Date.now(),
