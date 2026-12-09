@@ -141,13 +141,13 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="min-w-[180px] max-w-[220px] flex-1 space-y-1">
+    <div className="min-w-[160px] max-w-[200px] flex-1 space-y-0.5">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
         return (
-          <div key={axis.key} className="flex items-center gap-3 text-xs">
-            <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
+          <div key={axis.key} className="flex items-center gap-2 text-[11px] leading-none">
+            <span className="w-[72px] shrink-0 text-muted-foreground">{label}</span>
             <input
               type="range"
               min={0}
@@ -588,8 +588,8 @@ export default function FallbackPage() {
           </div>
           <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:sticky lg:top-16 lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto lg:pr-1 scroll-thin">
             {/* Strategy selector */}
-            <section className="rounded-3xl border bg-card px-4 py-3">
-              <div className="flex flex-col gap-1 mb-2">
+            <section className="rounded-3xl border bg-card px-4 py-2.5">
+              <div className="flex flex-col gap-0.5 mb-1.5">
                 <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
                 {routing?.weights && (
                   <span className="text-xs text-muted-foreground tabular-nums">
@@ -614,7 +614,7 @@ export default function FallbackPage() {
               {/* Pills left, weight sliders beside Adjust, the quiet
                   "More options" disclosure at the row's end. Everything
                   secondary hangs off that toggle so the card reads as one choice. */}
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
                   {STRATEGIES.map(s => {
                     const pillClass = `px-2.5 py-1.5 text-xs rounded-lg transition-colors ${
@@ -677,9 +677,10 @@ export default function FallbackPage() {
                   type="button"
                   onClick={toggleOptions}
                   aria-expanded={!optionsCollapsed}
-                  className="ml-auto inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                  aria-label={t('strategies.moreOptions')}
+                  title={t('strategies.moreOptions')}
+                  className="ml-auto inline-flex items-center rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 >
-                  {t('strategies.moreOptions')}
                   <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
                 </button>
               </div>
