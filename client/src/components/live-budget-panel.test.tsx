@@ -104,7 +104,6 @@ describe('LiveBudgetPanel', () => {
     expect(text.indexOf('Groq')).toBeLessThan(text.indexOf('Kilo'))
     // Within Groq, the tightest model leads.
     expect(text.indexOf('Nearly Out')).toBeLessThan(text.indexOf('GPT-OSS 120B (Groq)'))
-    expect(text).toContain('97% of RPM on Nearly Out')
     expect(text).toContain('3/30')
     expect(text).toContain('450/8.0K')
   })
@@ -158,22 +157,16 @@ describe('LiveBudgetPanel', () => {
     expect(row).toBeTruthy()
   })
 
-  it('draws a live sparkline that rises as pressure grows', () => {
-    const mk = (used: number, at: number): LiveBudgetData => ({
-      generatedAtMs: at,
+  it('keeps the header free of sparklines and tightest-window labels', () => {
+    render({
+      generatedAtMs: 1000,
       totals: emptyTotals,
       providers: [provider({
-        models: [model({ displayName: 'Climber', windows: { ...noWindows(), rpd: win(used, 33) } })],
+        models: [model({ displayName: 'Climber', windows: { ...noWindows(), rpd: win(16, 33) } })],
       })],
     })
-    render(mk(8, 1000))
-    render(mk(16, 2000))
-    const sparks = container.querySelectorAll('[data-testid="sparkline"]')
-    expect(sparks.length).toBe(1) // the one header trend line; rows have none
-    const pts = sparks[0].querySelector('polyline')!.getAttribute('points')!.trim().split(/\s+/).map(p => p.split(',').map(Number))
-    expect(pts.length).toBeGreaterThanOrEqual(2)
-    // Line rises (screen y decreases) as usage approaches the limit.
-    expect(pts[pts.length - 1]![1]).toBeLessThan(pts[0]![1])
+    expect(container.querySelector('[data-testid="sparkline"]')).toBeNull()
+    expect(container.textContent).not.toContain('of RPD on')
   })
 
   it('sizes the stacked bar by remaining headroom in the tightest window', () => {

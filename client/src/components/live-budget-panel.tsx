@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ChevronDown, RefreshCw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import {
@@ -132,37 +132,6 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
 function meaningfulReported(r: LiveBudgetReported): boolean {
   if (r.limit != null && r.limit > 0 && r.remaining != null) return true
   return r.remaining != null && r.remaining > 0
-}
-
-/** A tiny live line graph of pressure over recent polls: rises as usage
- *  approaches the limit. Values are ratios (0..1+, clamped for display);
- *  color follows the CURRENT pressure. */
-function Sparkline({ values, width = 112, height = 26, className }: {
-  values: number[]
-  width?: number
-  height?: number
-  className?: string
-}) {
-  const current = values.length ? values[values.length - 1] : 0
-  const cls = current >= 1 ? 'text-red-500' : current >= 0.8 ? 'text-amber-500' : current >= 0.5 ? 'text-yellow-500' : 'text-emerald-500'
-  const pts = values.length >= 2
-    ? values.map((v, i) => `${(i / (values.length - 1)) * width},${height - 2 - Math.min(1, Math.max(0, v)) * (height - 4)}`).join(' ')
-    : `0,${height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)} ${width},${height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)}`
-  const area = `M0,${height} L${pts.split(' ').join(' L')} L${width},${height} Z`
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      width={width}
-      height={height}
-      className={cn('shrink-0', cls, className)}
-      aria-hidden
-      data-testid="sparkline"
-    >
-      <path d={area} fill="currentColor" opacity={0.14} stroke="none" />
-      <polyline points={pts} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />
-      <circle cx={width} cy={height - 2 - Math.min(1, Math.max(0, current)) * (height - 4)} r={2.2} fill="currentColor" />
-    </svg>
-  )
 }
 
 function WindowCell({ kind, w }: { kind: WindowKind; w: LiveBudgetWindow }) {
@@ -307,35 +276,6 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
     return rows.map(r => r.p)
   }, [data])
 
-  const tightest = useMemo(() => {
-    let best: { m: LiveBudgetModel; tight: NonNullable<ReturnType<typeof tightestOf>>; provider: LiveBudgetProvider } | null = null
-    for (const p of data.providers) {
-      for (const m of p.models) {
-        if (!m.enabled) continue
-        const tight = tightestOf(m)
-        if (tight && (!best || tight.ratio > best.tight.ratio)) best = { m, tight, provider: p }
-      }
-    }
-    return best
-  }, [data])
-
-  // Overall tightest-pressure history, sampled on every poll (30s) for the
-  // header line graph. Deduped by payload timestamp so re-renders don't
-  // double-sample.
-  const [history, setHistory] = useState<{ at: number; overall: number[] }>(() => ({ at: 0, overall: [] }))
-  useEffect(() => {
-    setHistory(prev => {
-      if (prev.at === data.generatedAtMs) return prev
-      let overall = 0
-      for (const p of data.providers) {
-        for (const m of p.models) {
-          if (m.enabled) overall = Math.max(overall, pressureOf(m))
-        }
-      }
-      return { at: data.generatedAtMs, overall: [...prev.overall, overall].slice(-80) }
-    })
-  }, [data])
-
   // The one stacked bar (like the original panel): each enabled model's
   // segment is its REMAINING headroom in its tightest window, scaled against
   // a FIXED maximum (one full share per model with windows) — so segments
@@ -377,24 +317,6 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           )}
         </div>
         <div className="flex items-center gap-2">
-          {tightest && tightest.tight.ratio > 0 && (
-            <Sparkline values={history.overall} width={132} height={26} />
-          )}
-          {tightest && tightest.tight.ratio > 0 && (
-            <span
-              className={cn(
-                'text-xs tabular-nums',
-                tightest.tight.ratio >= 1 ? 'text-red-600 dark:text-red-400' : tightest.tight.ratio >= 0.8 ? 'text-amber-600 dark:text-amber-500' : 'text-muted-foreground',
-              )}
-              title={tightest.m.displayName}
-            >
-              {t('models.liveBudgetTightest', {
-                pct: `${Math.round(tightest.tight.ratio * 100)}%`,
-                kind: tightest.tight.kind.toUpperCase(),
-                name: tightest.m.displayName,
-              })}
-            </span>
-          )}
           {onRefresh && (
             <button
               type="button"
