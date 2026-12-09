@@ -142,7 +142,7 @@ export interface TokenUsageData {
   cappedUsed?: number
   /** Served smartest-first (intelligenceRank 1 = smartest); the bar and its
    *  legend keep that order. */
-  models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number }[]
+  models: { modelDbId?: number; displayName: string; platform: string; modelId?: string; intelligenceRank?: number; budget: number; used?: number; enabled?: boolean }[]
 }
 
 // Custom endpoints all share the generic 'custom' platform id, so show the
@@ -536,6 +536,24 @@ export const platformColors: Record<string, string> = {
   apinex:      '#06b6d4',
   onomeo:      '#f97316',
   iteracompute:'#f59e0b',
+}
+
+/** A stable, distinct colour per platform. Uses the curated map when the
+ *  platform is known; otherwise derives a hue deterministically from the name so
+ *  every provider gets its own legible colour instead of all falling to grey.
+ *  Hue is spread over the full wheel and lightness/saturation fixed for
+ *  contrast in both themes. */
+export function platformColor(platform: string): string {
+  const known = platformColors[platform]
+  if (known) return known
+  // FNV-1a hash → hue 0..359.
+  let h = 2166136261
+  for (let i = 0; i < platform.length; i++) {
+    h ^= platform.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  const hue = Math.abs(h) % 360
+  return `hsl(${hue} 65% 52%)`
 }
 
 // ── Grouped (unified) rendering ──────────────────────────────────────────────

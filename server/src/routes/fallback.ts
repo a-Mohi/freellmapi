@@ -525,7 +525,11 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
   let rawModels: { model_db_id: number; platform: string; model_id: string; display_name: string; monthly_token_budget: string; priority: number; enabled: number; intelligence_rank: number; rpm_limit: number | null; rpd_limit: number | null; tpm_limit: number | null; tpd_limit: number | null; endpoint_scope: string }[];
 
   if (activeProfile) {
-    // Profile mode: use profile_models chain (all models in profile, checked against enabled)
+    // Profile mode: use profile_models chain. Disabled models are INCLUDED and
+    // flagged (enabled column) so the budget panel can show them dimmed —
+    // excluding them made the panel silently drop models the operator had
+    // merely switched off. Only models disabled at the MODEL level (m.enabled)
+    // stay out: a model the catalog turned off contributes nothing.
     rawModels = db.prepare(`
       SELECT m.id as model_db_id, m.platform, m.model_id, m.display_name, m.monthly_token_budget,
              pm.priority, pm.enabled, m.intelligence_rank,
@@ -536,7 +540,9 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
       ORDER BY m.intelligence_rank ASC, pm.priority ASC
     `).all(activeProfileId) as any[];
   } else {
-    // Default mode: use fallback_config (only include enabled models)
+    // Default mode: use fallback_config. Chain-disabled rows (fc.enabled = 0)
+    // are included and flagged; model-level disabled ones (m.enabled = 0) are
+    // still excluded, as above.
     rawModels = db.prepare(`
       SELECT m.id as model_db_id, m.platform, m.model_id, m.display_name, m.monthly_token_budget,
              fc.priority, fc.enabled, m.intelligence_rank,
@@ -638,11 +644,16 @@ fallbackRouter.get('/token-usage', (_req: Request, res: Response) => {
     };
   });
 
-  // Total budget counts all models (both enabled and disabled — they contribute to the pool)
-  const totalBudget = modelBudgets.reduce((s, m) => s + m.budget, 0);
+  // The deliverable budget is the pool of ENABLED models only: a model switched
+  // off adds nothing the router can spend, so counting its budget would inflate
+  // "remaining" and read as more room than exists. Disabled models are still
+  // listed (enabled: false) so the panel can show them dimmed, but they are out
+  // of the totals.
+  const enabledBudgets = modelBudgets.filter(m => m.enabled);
+  const totalBudget = enabledBudgets.reduce((s, m) => s + m.budget, 0);
   const totalUsed = modelBudgets.reduce((s, m) => s + m.used, 0);
-  // cappedUsed only sums usage from models that contribute to totalBudget (budget > 0)
-  const cappedUsed = modelBudgets.filter(m => m.budget > 0).reduce((s, m) => s + m.used, 0);
+  // cappedUsed only sums usage from enabled models that contribute to totalBudget (budget > 0)
+  const cappedUsed = enabledBudgets.filter(m => m.budget > 0).reduce((s, m) => s + m.used, 0);
 
   res.json({
     totalBudget,

@@ -16,6 +16,10 @@ export interface LegendRow extends LegendModel {
   remainingTokens: number
   /** Share of the whole budget this model's remaining allowance is. */
   widthPct: number
+  /** False when the chain has the model switched off; it still appears in the
+   *  legend (dimmed) so nothing silently disappears, but its budget is not part
+   *  of the deliverable pool. */
+  enabled: boolean
 }
 
 export interface BudgetLegend {
@@ -48,11 +52,14 @@ export function buildBudgetLegend(models: readonly LegendModel[], totalBudget: n
       unpublishedCount += 1
       continue
     }
+    const enabled = m.enabled !== false
     rows.push({
       ...m,
+      enabled,
       usedTokens,
       remainingTokens,
-      widthPct: totalBudget > 0 ? (remainingTokens / totalBudget) * 100 : 0,
+      // Only enabled models contribute to the bar's width budget.
+      widthPct: enabled && totalBudget > 0 ? (remainingTokens / totalBudget) * 100 : 0,
     })
   }
   return { rows, unpublishedCount }
@@ -79,9 +86,11 @@ export interface BudgetSummary extends BudgetLegend {
 // pool, and the server's own totals are not needed, so an older API without
 // cappedUsed gives the same result.
 export function summarizeBudget(data: Pick<TokenUsageData, 'models'> & { totalUsed?: number }): BudgetSummary {
-  const totalBudget = data.models.reduce((s, m) => s + (m.budget > 0 ? m.budget : 0), 0)
+  // Only ENABLED models contribute to the deliverable pool; disabled ones are
+  // still listed (dimmed) but do not inflate the total or the remaining figure.
+  const totalBudget = data.models.reduce((s, m) => s + (m.budget > 0 && m.enabled !== false ? m.budget : 0), 0)
   const legend = buildBudgetLegend(data.models, totalBudget)
-  const remaining = legend.rows.reduce((s, r) => s + r.remainingTokens, 0)
+  const remaining = legend.rows.reduce((s, r) => s + (r.enabled ? r.remainingTokens : 0), 0)
   const used = totalBudget - remaining
   return {
     ...legend,

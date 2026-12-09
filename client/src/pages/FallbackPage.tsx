@@ -197,7 +197,7 @@ export default function FallbackPage() {
   const setLocalEntries = (entries: FallbackEntry[] | null) =>
     setStaged(entries === null ? null : { profileId: activeProfileId, entries })
 
-  const { data: tokenUsage } = useQuery<TokenUsageData>({
+  const { data: tokenUsage, dataUpdatedAt: tokenUsageUpdatedAt, refetch: refetchTokenUsage } = useQuery<TokenUsageData>({
     queryKey: ['fallback', 'token-usage'],
     queryFn: () => apiFetch('/api/fallback/token-usage'),
     // Proxy traffic moves the used figures without any dashboard mutation to
@@ -497,7 +497,7 @@ export default function FallbackPage() {
         <GettingStarted />
 
         {/* Monthly token budget — moved to the top */}
-        {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} />}
+        {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} updatedAt={tokenUsageUpdatedAt} onRefresh={() => { void refetchTokenUsage() }} />}
 
         {/* Upstream models this install hasn't registered yet (notify-only) */}
         <DiscoveredModelsPanel />
