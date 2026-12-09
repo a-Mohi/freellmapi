@@ -104,7 +104,7 @@ describe('LiveBudgetPanel', () => {
     expect(text).toContain('developer.amd.com.cn')
     expect(text).toContain('$0.57')
     expect(text).toContain('$1.00')
-    expect(text).toContain('daily points')
+    expect(text).toContain('/ $1.00 points left')
     expect(text).toContain('DeepSeek-V4-Flash')
     expect(text).toContain('19/20')
   })

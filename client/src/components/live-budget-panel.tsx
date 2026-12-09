@@ -119,7 +119,10 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
 
   let text: string
   if (r.metric === 'credits' && /points/i.test(r.notes ?? '')) {
-    const what = /daily/i.test(r.notes ?? '') ? t('models.liveBudgetDailyPoints') : t('models.liveBudgetPoints')
+    // Chip text stays short enough to fit beside the provider name on one
+    // line (uniform row height); the daily/points distinction — and the
+    // reset time — live in the hover title from the provider's own notes.
+    const what = t('models.liveBudgetPoints')
     text = r.remaining != null && r.limit != null
       ? `${money(r.remaining)} / ${money(r.limit)} ${what} ${t('models.liveBudgetLeft')}`
       : what
@@ -151,7 +154,7 @@ function ReportedChip({ r }: { r: LiveBudgetReported }) {
     >
       <span className="truncate">{text}</span>
       {ratio !== null && (
-        <span className="ml-1.5 inline-block h-1 w-10 shrink-0 overflow-hidden rounded-[4px] bg-background/60 align-middle">
+        <span className="ml-1.5 inline-block h-1 w-7 shrink-0 overflow-hidden rounded-[4px] bg-background/60 align-middle">
           <span className="block h-full bg-current" style={{ width: `${Math.max(0, Math.min(100, ratio * 100))}%` }} />
         </span>
       )}
@@ -250,14 +253,14 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
         type="button"
         onClick={toggleOpen}
         aria-expanded={open}
-        className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 py-2.5 text-left"
+        className="flex h-10 w-full flex-nowrap items-center gap-x-2 text-left"
       >
         <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color }} aria-hidden />
-        <span className="text-sm font-medium">{name}</span>
-        <span className="text-xs tabular-nums text-muted-foreground">
+        <span className="min-w-0 truncate text-sm font-medium" title={name}>{name}</span>
+        <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
           {p.models.filter(m => m.enabled).length} {t('models.liveBudgetModels')}
         </span>
-        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <span className="ml-auto flex min-w-0 flex-nowrap items-center justify-end gap-1.5">
           {p.poolUsage && (
             <span
               title={t('models.liveBudgetPoolTitle')}
