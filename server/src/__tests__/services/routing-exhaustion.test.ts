@@ -23,15 +23,9 @@ vi.mock('../../lib/crypto.js', async () => {
   };
 });
 
-const ORIGINAL_DEV_MODE = process.env.DEV_MODE;
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 function restoreEnv() {
-  if (ORIGINAL_DEV_MODE === undefined) {
-    delete process.env.DEV_MODE;
-  } else {
-    process.env.DEV_MODE = ORIGINAL_DEV_MODE;
-  }
   if (ORIGINAL_NODE_ENV === undefined) {
     delete process.env.NODE_ENV;
   } else {
@@ -41,7 +35,6 @@ function restoreEnv() {
 
 describe('Routing Key Exhaustion', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     // This suite asserts deterministic key/model fallback mechanics, which are

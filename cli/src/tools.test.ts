@@ -79,7 +79,10 @@ function asPosix(p: string): string {
     .replace('C:/Users/tester/AppData/Local/hermes', '/home/tester/.hermes')
     .replace('C:/Users/tester/AppData/Roaming/Block/goose/config', '/home/tester/.config/goose')
     .replace('C:/Users/tester/AppData/Roaming/reasonix', '/home/tester/.reasonix')
-    .replace('C:/Users/tester/AppData/Roaming/zero', '/home/tester/.config/zero');
+    .replace('C:/Users/tester/AppData/Roaming/zero', '/home/tester/.config/zero')
+    // The Zero note hardcodes the Windows path as a literal on every host;
+    // don't let the blanket separator conversion mangle it into POSIX form.
+    .replaceAll('%APPDATA%/zero/config.json', '%APPDATA%\\zero\\config.json');
 }
 
 // Snapshots embed the generated file paths verbatim; normalize them so the

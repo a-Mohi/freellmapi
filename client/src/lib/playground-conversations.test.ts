@@ -4,7 +4,6 @@ import {
   AUTO_TITLE_MAX,
   autoTitle,
   readActiveConversationId,
-  relativeTime,
   toStoredMessages,
   writeActiveConversationId,
   type ChatMessage,
@@ -105,28 +104,6 @@ describe('toStoredMessages', () => {
     const messages: ChatMessage[] = [{ role: 'assistant', content: 'x', streaming: true }]
     toStoredMessages(messages)
     expect(messages[0].streaming).toBe(true)
-  })
-})
-
-describe('relativeTime', () => {
-  const now = 1_700_000_000_000
-
-  it('reads anything under a minute as just now', () => {
-    expect(relativeTime(now, now)).toEqual({ key: 'justNow', count: 0 })
-    expect(relativeTime(now - 59_000, now)).toEqual({ key: 'justNow', count: 0 })
-  })
-
-  it('steps through minutes, hours and days', () => {
-    expect(relativeTime(now - 60_000, now)).toEqual({ key: 'minutesAgo', count: 1 })
-    expect(relativeTime(now - 59 * 60_000, now)).toEqual({ key: 'minutesAgo', count: 59 })
-    expect(relativeTime(now - 60 * 60_000, now)).toEqual({ key: 'hoursAgo', count: 1 })
-    expect(relativeTime(now - 23 * 3_600_000, now)).toEqual({ key: 'hoursAgo', count: 23 })
-    expect(relativeTime(now - 24 * 3_600_000, now)).toEqual({ key: 'daysAgo', count: 1 })
-    expect(relativeTime(now - 400 * 86_400_000, now)).toEqual({ key: 'daysAgo', count: 400 })
-  })
-
-  it('does not report a future timestamp as negative time', () => {
-    expect(relativeTime(now + 5 * 60_000, now)).toEqual({ key: 'justNow', count: 0 })
   })
 })
 

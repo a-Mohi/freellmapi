@@ -91,6 +91,13 @@ vi.mock('../../../server/src/services/builtin-model-discovery.js', () => ({
   }),
 }));
 
+vi.mock('../../../server/src/services/provider-model-watch.js', () => ({
+  startProviderModelWatch: vi.fn(() => {
+    calls.push('startProviderModelWatch');
+    return null;
+  }),
+}));
+
 vi.mock('../../../server/src/services/request-retention.js', () => ({
   startRetentionSweep: vi.fn(() => {
     calls.push('startRetentionSweep');
@@ -191,6 +198,7 @@ describe('desktop server boot sequence (#949)', () => {
       'startBackupScheduler',
       'startCustomModelSync',
       'startBuiltinModelDiscovery',
+      'startProviderModelWatch',
       'startRetentionSweep',
       'startWakeDetect',
     ]);

@@ -6,7 +6,6 @@
  *   cd server && npm run build && node dist/scripts/routing-sim.js
  */
 process.env.ENCRYPTION_KEY = '0'.repeat(64);
-process.env.DEV_MODE = 'true';
 
 import { initDb, getDb } from '../db/index.js';
 import { encrypt } from '../lib/crypto.js';

@@ -28,7 +28,6 @@ vi.mock('../../lib/crypto.js', async () => {
   return { ...actual, decrypt: vi.fn(() => 'mocked-api-key') };
 });
 
-const ORIGINAL_DEV_MODE = process.env.DEV_MODE;
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 // Insert a model + its fallback entry; returns the model id.
@@ -82,7 +81,6 @@ function pickCounts(runs: number): Record<string, number> {
 
 describe('bandit router', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     // initDb seeds the real catalog; wipe it so each test controls its own
@@ -95,7 +93,6 @@ describe('bandit router', () => {
   });
 
   afterEach(() => {
-    if (ORIGINAL_DEV_MODE === undefined) delete process.env.DEV_MODE; else process.env.DEV_MODE = ORIGINAL_DEV_MODE;
     if (ORIGINAL_NODE_ENV === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
   });
 
@@ -499,7 +496,6 @@ describe('bandit router', () => {
 // never affects requests without tools.
 describe('tool-rejecting models are deferred for tool requests (#1230)', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     getDb().exec('DELETE FROM fallback_config; DELETE FROM api_keys; DELETE FROM models; DELETE FROM requests;');
@@ -554,7 +550,6 @@ describe('tool-rejecting models are deferred for tool requests (#1230)', () => {
 
 describe('reliability floor filter', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     getDb().exec('DELETE FROM fallback_config; DELETE FROM api_keys; DELETE FROM models; DELETE FROM requests;');

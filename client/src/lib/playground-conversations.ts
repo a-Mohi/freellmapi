@@ -139,30 +139,6 @@ export function toStoredMessages(messages: ChatMessage[]): ChatMessage[] {
   })
 }
 
-export type RelativeTimeKey = 'justNow' | 'minutesAgo' | 'hoursAgo' | 'daysAgo'
-
-const MINUTE = 60_000
-const HOUR = 60 * MINUTE
-const DAY = 24 * HOUR
-
-/**
- * Coarse "how long ago" for a sidebar row, as an i18n key plus its count —
- * formatting stays in the component so every locale writes its own phrasing.
- * Anything under a minute (a clock skewed into the future included) is "just
- * now"; beyond that it steps minutes → hours → days and stops, because a
- * conversation from last March does not need its own unit.
- */
-export function relativeTime(timestamp: number, now: number = Date.now()): {
-  key: RelativeTimeKey
-  count: number
-} {
-  const elapsed = Math.max(0, now - timestamp)
-  if (elapsed < MINUTE) return { key: 'justNow', count: 0 }
-  if (elapsed < HOUR) return { key: 'minutesAgo', count: Math.floor(elapsed / MINUTE) }
-  if (elapsed < DAY) return { key: 'hoursAgo', count: Math.floor(elapsed / HOUR) }
-  return { key: 'daysAgo', count: Math.floor(elapsed / DAY) }
-}
-
 /** The stored active-conversation id, or null when there isn't a usable one. */
 export function readActiveConversationId(): number | null {
   try {

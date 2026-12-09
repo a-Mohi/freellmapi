@@ -52,19 +52,14 @@ export function invalidateTtfbBudgetCache(): void {
   cache = undefined;
 }
 
-function readConfig(db: Db): Config {
-  const rows = db.prepare(`
-    SELECT key, value FROM settings
-    WHERE key IN ('slow_endpoint_buffer_ms', 'ttfb_budget_window_ms', 'ttfb_budget_half_life_ms', 'ttfb_budget_min_samples')
-  `).all() as { key: string; value: string }[];
-  const settings = new Map(rows.map(row => [row.key, row.value]));
+function readConfig(): Config {
+  // Env-only: these tunables have no settings writer (route/UI/migration), so
+  // the former DB-settings branch could only ever fire via direct DB edits.
   const duration = (key: string, fallback: number, allowZero = false): number => {
-    for (const raw of [settings.get(key), process.env[key.toUpperCase()]]) {
-      if (raw === undefined || raw.trim() === '') continue;
-      const value = Number(raw);
-      if (Number.isFinite(value) && (allowZero ? value >= 0 : value > 0)) return value;
-    }
-    return fallback;
+    const raw = process.env[key.toUpperCase()];
+    if (raw === undefined || raw.trim() === '') return fallback;
+    const value = Number(raw);
+    return Number.isFinite(value) && (allowZero ? value >= 0 : value > 0) ? value : fallback;
   };
   return {
     bufferMs: duration('slow_endpoint_buffer_ms', DEFAULT_BUFFER_MS, true),
@@ -151,7 +146,7 @@ export function getEndpointTtfbStats(
   if (!Number.isFinite(now)) return null;
   try {
     const db = getDb();
-    const stats = statsFor(db, readConfig(db), now).get(endpointKey(platform, endpointScope));
+    const stats = statsFor(db, readConfig(), now).get(endpointKey(platform, endpointScope));
     return stats ? { ...stats } : null;
   } catch {
     invalidateTtfbBudgetCache();
@@ -170,7 +165,7 @@ export function getEndpointTimeBudgetMs(
     || process.env.TTFB_BUDGET_DISABLED?.trim() === '1') return baseBudgetMs;
   try {
     const db = getDb();
-    const config = readConfig(db);
+    const config = readConfig();
     const stats = statsFor(db, config, now).get(endpointKey(platform, endpointScope));
     if (!stats || stats.p95Ms <= 0 || stats.sampleCount < config.minSamples
       || stats.p95Ms < baseBudgetMs * SLOW_P95_BASE_FRACTION) return baseBudgetMs;

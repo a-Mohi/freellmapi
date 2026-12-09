@@ -83,7 +83,6 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  process.env.DEV_MODE = 'true';
   process.env.NODE_ENV = 'test';
   mockCheckKeyHealth.mockReset();
   setRoutingStrategy('priority');

@@ -53,7 +53,6 @@ const discover = discoverProviderModels as unknown as ReturnType<typeof vi.fn>;
 
 describe('provider model watch', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     // initDb seeds the real catalog; wipe it so each test controls its rows.

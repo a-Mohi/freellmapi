@@ -12,7 +12,6 @@ const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 function restoreEnv() {
   delete process.env.ENCRYPTION_KEY;
-  delete process.env.DEV_MODE;
   if (ORIGINAL_NODE_ENV === undefined) {
     delete process.env.NODE_ENV;
   } else {

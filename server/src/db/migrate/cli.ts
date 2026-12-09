@@ -11,8 +11,10 @@ type Command = 'up' | 'down' | 'fresh' | 'status' | 'create';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.resolve(__dirname, '../migrations');
-const TEMPLATE_PATH = path.resolve(__dirname, 'TEMPLATE.ts');
-const DEFAULTS_PATH = path.resolve(__dirname, 'defaults.ts');
+const TEMPLATE_TS_PATH = path.resolve(__dirname, 'TEMPLATE.ts');
+const TEMPLATE_JS_PATH = path.resolve(__dirname, 'TEMPLATE.js');
+const DEFAULTS_TS_PATH = path.resolve(__dirname, 'defaults.ts');
+const DEFAULTS_JS_PATH = path.resolve(__dirname, 'defaults.js');
 
 async function main(): Promise<void> {
   const command = process.argv[2] as Command | undefined;
@@ -62,6 +64,17 @@ function printStatus(db: Db): void {
   })));
 }
 
+function readTemplate(): { content: string; compiled: boolean } | null {
+  if (fs.existsSync(TEMPLATE_TS_PATH)) {
+    return { content: fs.readFileSync(TEMPLATE_TS_PATH, 'utf8'), compiled: false };
+  }
+  if (!fs.existsSync(TEMPLATE_JS_PATH)) return null;
+  // Compiled layout: drop tsc's sourceMappingURL trailer; the .js body is
+  // written back out as the new migration, so no type restoration is needed.
+  const content = fs.readFileSync(TEMPLATE_JS_PATH, 'utf8').replace(/^\/\/# sourceMappingURL=.*$/m, '');
+  return { content, compiled: true };
+}
+
 function createMigrationFile(): void {
   const rawName = getMigrationName();
   if (!rawName) {
@@ -76,14 +89,18 @@ function createMigrationFile(): void {
   }
 
   const now = new Date();
-  const filename = `${formatTimestamp(now)}_${sanitisedName}.ts`;
-  const outputPath = path.join(MIGRATIONS_DIR, filename);
-  const relativeOutputPath = toPosixPath(path.relative(process.cwd(), outputPath));
-
-  if (!fs.existsSync(TEMPLATE_PATH)) {
-    console.error(`Error: migration template not found at ${toPosixPath(TEMPLATE_PATH)}`);
+  const template = readTemplate();
+  if (!template) {
+    console.error(`Error: migration template not found at ${toPosixPath(TEMPLATE_TS_PATH)} (or compiled ${toPosixPath(TEMPLATE_JS_PATH)})`);
     process.exit(1);
   }
+  // Compiled layout (dist/): the new migration is written as .js and
+  // registered under its conventional .ts filename, whose import path
+  // resolves to the .js sibling. From source it is authored as .ts.
+  const registeredFilename = `${formatTimestamp(now)}_${sanitisedName}.ts`;
+  const filename = template.compiled ? registeredFilename.replace(/\.ts$/, '.js') : registeredFilename;
+  const outputPath = path.join(MIGRATIONS_DIR, filename);
+  const relativeOutputPath = toPosixPath(path.relative(process.cwd(), outputPath));
 
   if (fs.existsSync(outputPath)) {
     console.error(`Error: migration already exists at ${relativeOutputPath}`);
@@ -91,19 +108,21 @@ function createMigrationFile(): void {
   }
 
   fs.mkdirSync(MIGRATIONS_DIR, { recursive: true });
-  const template = fs.readFileSync(TEMPLATE_PATH, 'utf8');
-  const content = template
+  const content = template.content
     .replaceAll('<short description>', rawName)
     .replaceAll('<YYYY-MM-DD>', formatDate(now));
 
   fs.writeFileSync(outputPath, content, { flag: 'wx' });
-  updateDefaultMigrationRegistry(filename);
+  updateDefaultMigrationRegistry(registeredFilename);
   console.log(`Created ${relativeOutputPath}`);
 }
 
 function updateDefaultMigrationRegistry(filename: string): void {
-  if (!fs.existsSync(DEFAULTS_PATH)) {
-    console.error(`Error: migration registry not found at ${toPosixPath(DEFAULTS_PATH)}`);
+  const registryPath = fs.existsSync(DEFAULTS_TS_PATH)
+    ? DEFAULTS_TS_PATH
+    : (fs.existsSync(DEFAULTS_JS_PATH) ? DEFAULTS_JS_PATH : null);
+  if (!registryPath) {
+    console.error(`Error: migration registry not found at ${toPosixPath(DEFAULTS_TS_PATH)} (or compiled ${toPosixPath(DEFAULTS_JS_PATH)})`);
     process.exit(1);
   }
 
@@ -111,16 +130,29 @@ function updateDefaultMigrationRegistry(filename: string): void {
   const importPath = `../migrations/${filename.replace(/\.ts$/, '.js')}`;
   const importLine = `import * as ${bindingName} from '${importPath}';`;
   const entryLine = `  { filename: '${filename}', module: ${bindingName} },`;
-  const registry = fs.readFileSync(DEFAULTS_PATH, 'utf8');
+  const registry = fs.readFileSync(registryPath, 'utf8');
 
   if (registry.includes(importLine) || registry.includes(entryLine)) return;
 
-  const withImport = registry.replace(
-    '\nexport interface MigrationModule',
-    `\n${importLine}\n\nexport interface MigrationModule`,
-  );
+  // Compiled layout: drop the sourceMappingURL trailer so the anchored
+  // entry replacement matches the same shape as the .ts registry.
+  const source = registry.replace(/^\/\/# sourceMappingURL=.*$/m, '');
 
-  if (withImport === registry) {
+  let withImport: string;
+  if (registryPath === DEFAULTS_TS_PATH) {
+    withImport = source.replace(
+      '\nexport interface MigrationModule',
+      `\n${importLine}\n\nexport interface MigrationModule`,
+    );
+  } else {
+    const lines = source.split('\n');
+    let lastImport = -1;
+    lines.forEach((line, i) => { if (line.startsWith('import ')) lastImport = i; });
+    if (lastImport >= 0) lines.splice(lastImport + 1, 0, importLine);
+    withImport = lines.join('\n');
+  }
+
+  if (withImport === source) {
     console.error('Error: could not update migration registry imports');
     process.exit(1);
   }
@@ -135,7 +167,7 @@ function updateDefaultMigrationRegistry(filename: string): void {
     process.exit(1);
   }
 
-  fs.writeFileSync(DEFAULTS_PATH, withEntry);
+  fs.writeFileSync(registryPath, withEntry);
 }
 
 function getMigrationName(): string | undefined {

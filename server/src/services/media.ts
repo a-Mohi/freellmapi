@@ -706,7 +706,7 @@ async function callImageProvider(
         // multipart deployments that accept them.
         if (p.inputImages?.length) {
           for (const [i, img] of p.inputImages.slice(0, 4).entries()) {
-            form.append(`input_image_${i}`, new Blob([img.bytes], { type: img.mime }));
+            form.append(`input_image_${i}`, new Blob([new Uint8Array(img.bytes)], { type: img.mime }));
           }
         }
         init = { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form };

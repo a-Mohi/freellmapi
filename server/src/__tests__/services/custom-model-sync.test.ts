@@ -43,7 +43,6 @@ function customModelIds(): string[] {
 
 describe('custom model sync', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     // initDb seeds the real catalog; wipe it so each test controls its own rows.

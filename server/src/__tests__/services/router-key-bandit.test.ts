@@ -25,7 +25,6 @@ vi.mock('../../lib/crypto.js', async () => {
   return { ...actual, decrypt: vi.fn(() => 'mocked-api-key') };
 });
 
-const ORIGINAL_DEV_MODE = process.env.DEV_MODE;
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 // Insert a model + fallback entry (no key — keys are added separately).
@@ -83,7 +82,6 @@ function pickKeyCounts(runs: number): Record<number, number> {
 
 describe('per-key bandit selection', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     getDb().exec('DELETE FROM fallback_config; DELETE FROM api_keys; DELETE FROM models; DELETE FROM requests;');
@@ -95,7 +93,6 @@ describe('per-key bandit selection', () => {
   });
 
   afterEach(() => {
-    if (ORIGINAL_DEV_MODE === undefined) delete process.env.DEV_MODE; else process.env.DEV_MODE = ORIGINAL_DEV_MODE;
     if (ORIGINAL_NODE_ENV === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
   });
 
@@ -169,7 +166,6 @@ describe('per-key bandit selection', () => {
 // they have history; every gate (cooldown, rate limits) still applies.
 describe('round-robin key selection (#2022)', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     getDb().exec('DELETE FROM fallback_config; DELETE FROM api_keys; DELETE FROM models; DELETE FROM requests;');
@@ -181,7 +177,6 @@ describe('round-robin key selection (#2022)', () => {
   });
 
   afterEach(() => {
-    if (ORIGINAL_DEV_MODE === undefined) delete process.env.DEV_MODE; else process.env.DEV_MODE = ORIGINAL_DEV_MODE;
     if (ORIGINAL_NODE_ENV === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
   });
 

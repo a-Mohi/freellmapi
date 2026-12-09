@@ -21,7 +21,6 @@ vi.mock('../../lib/crypto.js', async () => {
   return { ...actual, decrypt: vi.fn(() => 'mocked-api-key') };
 });
 
-const ORIGINAL_DEV_MODE = process.env.DEV_MODE;
 const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
 
 // Same seed shape as router-bandit.test.ts, plus a configurable speed_rank so
@@ -93,7 +92,6 @@ function seedSmartVsFast() {
 
 describe('task-type-aware routing', () => {
   beforeEach(() => {
-    process.env.DEV_MODE = 'true';
     process.env.NODE_ENV = 'test';
     initDb(':memory:');
     getDb().exec('DELETE FROM fallback_config; DELETE FROM api_keys; DELETE FROM models; DELETE FROM requests;');
@@ -104,7 +102,6 @@ describe('task-type-aware routing', () => {
   });
 
   afterEach(() => {
-    if (ORIGINAL_DEV_MODE === undefined) delete process.env.DEV_MODE; else process.env.DEV_MODE = ORIGINAL_DEV_MODE;
     if (ORIGINAL_NODE_ENV === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = ORIGINAL_NODE_ENV;
   });
 

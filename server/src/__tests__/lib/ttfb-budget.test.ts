@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getDb, initDb, setSetting } from '../../db/index.js';
+import { getDb, initDb } from '../../db/index.js';
 import {
   getEndpointTimeBudgetMs,
   getEndpointTtfbStats,
@@ -29,7 +29,6 @@ function addCustomKey(baseUrl: string): number {
 
 describe('endpoint TTFB budgets (#1262)', () => {
   beforeEach(() => {
-    vi.stubEnv('DEV_MODE', 'true');
     vi.stubEnv('NODE_ENV', 'test');
     vi.stubEnv('TTFB_BUDGET_DISABLED', '');
     vi.stubEnv('TTFB_BUDGET_MIN_SAMPLES', '1');
@@ -70,7 +69,7 @@ describe('endpoint TTFB budgets (#1262)', () => {
     addRequest(60_000);
     invalidateTtfbBudgetCache();
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(70_000);
-    setSetting('ttfb_budget_min_samples', '6');
+    vi.stubEnv('TTFB_BUDGET_MIN_SAMPLES', '6');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
   });
 
@@ -89,7 +88,7 @@ describe('endpoint TTFB budgets (#1262)', () => {
 
   it('does not widen the budget from a zero TTFB observation alone', () => {
     addRequest(0);
-    setSetting('slow_endpoint_buffer_ms', '120000');
+    vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', '120000');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
   });
 
@@ -140,16 +139,16 @@ describe('endpoint TTFB budgets (#1262)', () => {
     expect(getEndpointTtfbStats('google', '', NOW)?.sampleCount).toBe(4);
   });
 
-  it('settings override env immediately and zero is a valid safety buffer', () => {
+  it('env buffer applies immediately and zero is a valid safety buffer', () => {
     addRequest(60_000);
     vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', '20000');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(80_000);
-    setSetting('slow_endpoint_buffer_ms', '5000');
+    vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', '5000');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(65_000);
-    setSetting('slow_endpoint_buffer_ms', '0');
+    vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', '0');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(60_000);
-    setSetting('slow_endpoint_buffer_ms', 'NaN');
-    expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(80_000);
+    vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', 'NaN');
+    expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(70_000);
     vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', '-1');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(70_000);
   });
@@ -160,12 +159,11 @@ describe('endpoint TTFB budgets (#1262)', () => {
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
     vi.stubEnv('TTFB_BUDGET_HALF_LIFE_MS', String(20 * DAY_MS));
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(70_000);
-    setSetting('ttfb_budget_window_ms', String(DAY_MS));
+    vi.stubEnv('TTFB_BUDGET_WINDOW_MS', String(DAY_MS));
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
-    setSetting('ttfb_budget_window_ms', '0');
     vi.stubEnv('TTFB_BUDGET_WINDOW_MS', 'Infinity');
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(70_000);
-    setSetting('ttfb_budget_half_life_ms', String(2 * DAY_MS));
+    vi.stubEnv('TTFB_BUDGET_HALF_LIFE_MS', String(2 * DAY_MS));
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
   });
 
@@ -191,9 +189,12 @@ describe('endpoint TTFB budgets (#1262)', () => {
 
   it('falls back safely on DB errors and nonfinite derived budgets', () => {
     addRequest(Number.MAX_VALUE);
-    setSetting('slow_endpoint_buffer_ms', String(Number.MAX_VALUE));
+    vi.stubEnv('SLOW_ENDPOINT_BUFFER_MS', String(Number.MAX_VALUE));
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
     vi.spyOn(getDb(), 'prepare').mockImplementation(() => { throw new Error('busy'); });
+    // Env-only config no longer touches the DB on cache hits; drop the cache
+    // so the stats query itself is what hits the mocked failure.
+    invalidateTtfbBudgetCache();
     expect(getEndpointTimeBudgetMs(45_000, 'google', '', NOW)).toBe(45_000);
     expect(getEndpointTtfbStats('google', '', NOW)).toBeNull();
   });

@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "export-catalog": "tsx src/scripts/export-catalog.ts",
     "rotate-encryption-key": "tsx src/scripts/rotate-encryption-key.ts",
+    "routing-sim": "tsx src/scripts/routing-sim.ts",
+    "test-all-models": "tsx src/scripts/test-all-models.ts",
     "db:migration:up": "tsx src/db/migrate/cli.ts up",
     "db:migration:down": "tsx src/db/migrate/cli.ts down",
     "db:migration:fresh": "tsx src/db/migrate/cli.ts fresh",
