@@ -28,6 +28,7 @@ let keyA = 0;
 let keyB = 0;
 let freeModels: { id: number; model_id: string }[] = [];
 let paidModel: { id: number; model_id: string } = { id: 0, model_id: '' };
+let routerModel: { id: number; model_id: string } = { id: 0, model_id: '' };
 
 function insertKey(label: string): number {
   const { encrypted, iv, authTag } = encrypt(`test-${label}`);
@@ -84,6 +85,7 @@ beforeAll(() => {
     insertModel('acme/gamma-model:free'),
   ];
   paidModel = insertModel('acme/paid-model');
+  routerModel = insertModel('openrouter/free');
 });
 
 beforeEach(() => {
@@ -103,6 +105,9 @@ describe('isOpenRouterFreePoolExhausted', () => {
 
   it('ignores the same wording from a paid model or another platform', () => {
     expect(isOpenRouterFreePoolExhausted(routeFor(paidModel, keyA), POOL_429())).toBe(false);
+    // openrouter/free has its own limit and kept serving while the :free
+    // pool was exhausted: it must never trigger (or join) the pool bench.
+    expect(isOpenRouterFreePoolExhausted(routeFor(routerModel, keyA), POOL_429())).toBe(false);
     const groq = routeFor(freeModels[0], keyA);
     (groq as any).platform = 'groq';
     expect(isOpenRouterFreePoolExhausted(groq, POOL_429())).toBe(false);
@@ -119,6 +124,7 @@ describe('the OpenRouter free pool benches together until UTC midnight', () => {
       expect(state.skipKeys.has(`${PLATFORM}:${m.model_id}:${keyA}`), m.model_id).toBe(true);
     }
     expect(isOnCooldown(PLATFORM, paidModel.model_id, keyA)).toBe(false);
+    expect(isOnCooldown(PLATFORM, routerModel.model_id, keyA)).toBe(false);
 
     // Expiry is the next UTC midnight, not the transient ladder.
     const expected = msUntilNextUtcMidnight();

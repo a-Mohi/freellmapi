@@ -191,7 +191,12 @@ function benchKeyAcrossPlatform(
  * UTC midnight instead. Paid models (no `:free` suffix) are unaffected.
  */
 export function isOpenRouterFreePoolExhausted(route: RouteResult, err: any): boolean {
+  // 'openrouter/free' (the router pseudo-model) is NOT part of the pool: it
+  // carries its own limit and kept serving while every :free variant was
+  // pool-exhausted (observed live). The suffix checks already exclude it;
+  // the explicit guard keeps that decoupling from regressing if ids change.
   return route.platform === 'openrouter'
+    && route.modelId !== 'openrouter/free'
     && route.modelId.endsWith(':free')
     && isDailyQuotaExhaustedError(err)
     && /free-models-per-day|free model requests per day/i.test(String(err?.message ?? ''));
@@ -202,7 +207,7 @@ export function benchOpenRouterFreePool(route: RouteResult, skipKeys: Set<string
   let modelIds: string[] = [];
   try {
     modelIds = (getDb().prepare(
-      "SELECT model_id FROM models WHERE platform = 'openrouter' AND enabled = 1 AND model_id LIKE '%:free' AND (key_id IS NULL OR key_id = ?)",
+      "SELECT model_id FROM models WHERE platform = 'openrouter' AND enabled = 1 AND model_id LIKE '%:free' AND model_id <> 'openrouter/free' AND (key_id IS NULL OR key_id = ?)",
     ).all(route.keyId) as { model_id: string }[]).map(r => r.model_id);
   } catch (dbErr: any) {
     console.warn(`[FallbackLoop] could not list openrouter :free models to bench key ${route.keyId}: ${dbErr?.message ?? dbErr}`);
