@@ -24,6 +24,9 @@ type PriceFilter = 'free' | 'free-or-unknown'
 
 interface WatchedModel {
   platform: string
+  // Human provider name from the server (key label/endpoint host for custom
+  // endpoints, platform id for built-ins). Optional for older APIs.
+  providerLabel?: string
   modelId: string
   endpointScope: string
   contextWindow: number | null
@@ -82,10 +85,11 @@ export function DiscoveredModelsPanel() {
   })
 
   const all = data?.models ?? []
-  const shown = all.filter(m => matchesFilter(m, filter) && (platformSel === '' || m.platform === platformSel))
+  const labelOf = (m: WatchedModel) => m.providerLabel ?? m.platform
+  const shown = all.filter(m => matchesFilter(m, filter) && (platformSel === '' || labelOf(m) === platformSel))
   const freeCount = all.filter(m => m.isFree === true).length
   const unknownCount = all.filter(m => m.isFree === null).length
-  const platforms = [...new Set(all.map(m => m.platform))].sort((a, b) => a.localeCompare(b))
+  const platforms = [...new Set(all.map(labelOf))].sort((a, b) => a.localeCompare(b))
 
   if (isLoading || !data?.enabled) return null
 
@@ -180,7 +184,7 @@ export function DiscoveredModelsPanel() {
             <tbody>
               {shown.map(m => (
                 <tr key={`${m.platform}:${m.endpointScope}:${m.modelId}`} className="border-t">
-                  <td className="px-3 py-2 whitespace-nowrap">{m.platform}</td>
+                  <td className="px-3 py-2 whitespace-nowrap" title={m.platform === 'custom' ? m.endpointScope : undefined}>{labelOf(m)}</td>
                   <td className="px-3 py-2 font-mono">
                     {m.modelId}
                     {m.vision && <span className="ml-1.5 rounded bg-muted px-1 py-0.5 text-[10px]">vision</span>}

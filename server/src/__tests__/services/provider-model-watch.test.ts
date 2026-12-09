@@ -219,6 +219,21 @@ describe('provider model watch', () => {
     expect(listWatchedModels(getDb())).toEqual([]);
   });
 
+  it('labels custom watch rows with the endpoint key label, not the raw platform', async () => {
+    // Two custom endpoints: one with an operator label, one without (host fallback).
+    getDb().prepare(`
+      INSERT INTO api_keys (platform, label, encrypted_key, iv, auth_tag, status, enabled, base_url)
+      VALUES ('custom', 'AMD Dev Relay', 'enc', 'iv', 'tag', 'healthy', 1, ?)
+    `).run('https://amd-dev.example/v1');
+    addCustomKey('https://relay.example/v1');
+    discover.mockResolvedValue([{ id: 'seen-model', ownedBy: null, contextWindow: 262144, isFree: true }]);
+    await runProviderModelWatch(getDb());
+    const byScope = new Map(listWatchedModels(getDb()).map(m => [m.endpointScope, m.providerLabel]));
+    expect(byScope.get('https://amd-dev.example/v1')).toBe('AMD Dev Relay');
+    // addCustomKey labels its key 'k', which wins over the host fallback.
+    expect(byScope.get('https://relay.example/v1')).toBe('k');
+  });
+
   it('a failing provider does not stop the others and clears nothing', async () => {
     addBuiltinKey('groq');
     addBuiltinKey('mistral');

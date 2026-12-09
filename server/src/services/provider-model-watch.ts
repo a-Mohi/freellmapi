@@ -67,6 +67,11 @@ interface WatchRow {
 
 export interface WatchObservation {
   platform: string;
+  /** Human provider name for display: the operator's key label (or endpoint
+   *  host) for custom endpoints, the platform id for built-ins. All custom
+   *  endpoints share platform 'custom', so the raw id alone can't tell an
+   *  AMD gateway from TokenLab in the panel. */
+  providerLabel: string;
   modelId: string;
   endpointScope: string;
   contextWindow: number | null;
@@ -418,16 +423,30 @@ export function listWatchedModels(db: Db, options: { includeGone?: boolean } = {
   // Only surface providers/endpoints that are still configured. A deleted or
   // disabled key is never reached by a later pass, so its rows would otherwise
   // linger as "live" forever (APINex kept showing after its key was removed).
-  const enabledKeys = db.prepare("SELECT platform, base_url FROM api_keys WHERE enabled = 1").all() as { platform: string; base_url: string | null }[];
+  const enabledKeys = db.prepare("SELECT platform, label, base_url FROM api_keys WHERE enabled = 1").all() as { platform: string; label: string | null; base_url: string | null }[];
   const enabledPlatforms = new Set(enabledKeys.filter(k => k.platform !== 'custom').map(k => k.platform));
-  const enabledCustomScopes = new Set(
-    enabledKeys.filter(k => k.platform === 'custom').map(k => endpointScopeForBaseUrl(k.base_url)),
-  );
+  const enabledCustomScopes = new Set<string>();
+  const customScopeLabels = new Map<string, string>();
+  for (const k of enabledKeys.filter(k => k.platform === 'custom')) {
+    const scope = endpointScopeForBaseUrl(k.base_url);
+    if (!scope) continue;
+    enabledCustomScopes.add(scope);
+    if (!customScopeLabels.has(scope)) {
+      let label = k.label?.trim() || '';
+      if (!label) {
+        try { label = new URL(scope).host; } catch { label = scope; }
+      }
+      customScopeLabels.set(scope, label || 'Custom');
+    }
+  }
   const visible = rows.filter(r => r.platform === 'custom'
     ? enabledCustomScopes.has(r.endpoint_scope)
     : enabledPlatforms.has(r.platform));
   return visible.map(r => ({
     platform: r.platform,
+    providerLabel: r.platform === 'custom'
+      ? (customScopeLabels.get(r.endpoint_scope) ?? 'Custom')
+      : r.platform,
     modelId: r.model_id,
     endpointScope: r.endpoint_scope,
     contextWindow: r.context_window,
