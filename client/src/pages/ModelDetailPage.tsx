@@ -254,15 +254,15 @@ export default function ModelDetailPage() {
                 only reachable via the hover copy button in the Models table
                 (#725, #708). */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex min-w-0 items-center gap-1 rounded-[3px] bg-muted px-2 py-0.5 text-[11px] text-foreground">
+              <span className="inline-flex min-w-0 items-center gap-1 rounded-[4px] bg-muted px-2 py-0.5 text-[11px] text-foreground">
                 <code className="min-w-0 truncate font-mono">{canonicalId}</code>
                 <CopyButton text={canonicalId} label={t('models.copyModelId')} className="size-4 shrink-0 border-0 bg-transparent" />
               </span>
-              <span className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: members.length })}</span>
-              {quota && <span title={quota.title} className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums max-w-80 truncate">{quota.text}</span>}
+              <span className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: members.length })}</span>
+              {quota && <span title={quota.title} className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums max-w-80 truncate">{quota.text}</span>}
               <RateLimitBadge size="md" rows={members.flatMap(m => rateUsageByModel.get(m.modelDbId) ?? [])} />
-              {vision && <span title={t('models.visionTitle')} className="text-[11px] rounded-[3px] px-2 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>}
-              {tools && <span title={t('models.toolsTitle')} className="text-[11px] rounded-[3px] px-2 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>}
+              {vision && <span title={t('models.visionTitle')} className="text-[11px] rounded-[4px] px-2 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>}
+              {tools && <span title={t('models.toolsTitle')} className="text-[11px] rounded-[4px] px-2 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>}
             </div>
 
             {/* Per-provider stats (same columns as the Models table) */}
@@ -434,16 +434,16 @@ function ProviderSettingsRow({
     <div className="rounded-xl border bg-background/60 p-3">
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium" title={endpointTitle}>{endpointLabel}</span>
-        <code className="min-w-0 truncate rounded-[3px] bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">{model.modelId}</code>
+        <code className="min-w-0 truncate rounded-[4px] bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground">{model.modelId}</code>
         <CopyButton text={model.modelId} label={t('models.copyModelId')} className="size-6 shrink-0" />
-        <span className="rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{sourceLabel}</span>
+        <span className="rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">{sourceLabel}</span>
         {model.hasOverrides && (
-          <span className="rounded-[3px] bg-emerald-600/15 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-400">
+          <span className="rounded-[4px] bg-emerald-600/15 px-1.5 py-0.5 text-[10px] text-emerald-700 dark:text-emerald-400">
             {t('models.localOverride')}
           </span>
         )}
         {splitAction?.kind === 'undo' && (
-          <span className="rounded-[3px] bg-amber-600/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
+          <span className="rounded-[4px] bg-amber-600/15 px-1.5 py-0.5 text-[10px] text-amber-700 dark:text-amber-400">
             {t('models.splitBadge')}
           </span>
         )}
@@ -603,7 +603,7 @@ function FieldLabel({ text, overridden }: { text: string; overridden: boolean })
         <span
           title={t('models.localOverride')}
           aria-label={t('models.localOverride')}
-          className="size-1.5 shrink-0 rounded-[3px] bg-emerald-600 dark:bg-emerald-400"
+          className="size-1.5 shrink-0 rounded-[4px] bg-emerald-600 dark:bg-emerald-400"
         />
       )}
     </span>

@@ -10,7 +10,7 @@ import { engineChain, freeFromDate, invalidateSearchQueries, type SearchAnalytic
 import { useSearchReadiness } from '@/hooks/use-search-readiness'
 import { SearchReadinessNotice } from './search-readiness-notice'
 
-const pill = 'text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground'
+const pill = 'text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground'
 
 // One engine from the catalog's `searchEngines` section. Its position in the
 // failover order is shown as a number; the first enabled engine is the
@@ -52,7 +52,7 @@ function SearchEngineCard({
           </span>
         )}
         {freeFrom && (
-          <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
+          <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
             {t('search.premiumBadge', {
               date: freeFrom.toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
             })}
@@ -85,7 +85,7 @@ function SearchEngineCard({
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium">{e.displayName}</span>
             {e.keyCount === 0 && (
-              <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
+              <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
                 {t('models.noKey')}
               </span>
             )}

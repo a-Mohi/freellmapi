@@ -142,7 +142,7 @@ function NavItem({ to, children }: { to: string; children: React.ReactNode }) {
 function Brand() {
   return (
     <Link to="/" className="flex items-center gap-2 transition-opacity hover:opacity-70">
-      <span className="inline-block size-2 rounded-[3px] bg-foreground" />
+      <span className="inline-block size-2 rounded-[4px] bg-foreground" />
       <span className="font-semibold tracking-tight text-sm">FreeLLMAPI</span>
     </Link>
   )
@@ -259,7 +259,7 @@ function Navbar() {
         // In macOS desktop shell the window carries vibrancy blur, so a lighter wash (45%)
         // lets it read as glass. Everywhere else (Windows/Linux/browser), use solid wash (80%)
         // so text and contrast stay sharp and readable.
-        className={`sticky top-0 z-40 border-b backdrop-blur ${isMacDesktop ? 'bg-background/45' : 'bg-background/80'}`}
+        className={`sticky top-0 z-40 border-b ${isMacDesktop ? 'bg-background/45 backdrop-blur' : 'bg-background'}`}
         style={isDesktopApp ? ({ WebkitAppRegion: 'drag' } as React.CSSProperties) : undefined}
       >
         <div
@@ -269,8 +269,9 @@ function Navbar() {
           style={isMacDesktop ? { minHeight: 52 } : undefined}
         >
           <Brand />
+          <span aria-hidden className="mx-5 hidden h-4 w-px bg-border md:block" />
           <nav
-            className="ms-10 hidden items-center gap-6 md:flex"
+            className="hidden items-center gap-6 md:flex"
             style={isDesktopApp ? ({ WebkitAppRegion: 'no-drag' } as React.CSSProperties) : undefined}
           >
             {navItems.map((item) => {
@@ -311,10 +312,11 @@ function Navbar() {
               type="button"
               onClick={openCommandPalette}
               aria-label={t('palette.title')}
-              className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              className="inline-flex h-8 w-52 items-center gap-2 rounded-md border border-border bg-transparent px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              <Search className="size-3.5" />
-              <kbd className="text-[10px] text-muted-foreground">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
+              <Search className="size-3.5 shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-left">{t('models.searchPlaceholder')}</span>
+              <kbd className="shrink-0 rounded-[4px] border border-border bg-muted px-1 font-mono text-[10px] text-muted-foreground">{isMac ? '⌘K' : 'Ctrl K'}</kbd>
             </button>
             <DropdownMenu>
               <DropdownMenuTrigger

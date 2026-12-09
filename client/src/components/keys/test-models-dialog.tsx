@@ -225,7 +225,7 @@ export function TestModelsDialog({ platform, keyId, label, onAddProvider, onOpen
                         </span>
                       ) : isPaused ? (
                         <span
-                          className="inline-flex items-center gap-1 rounded-[3px] bg-amber-500/15 px-2 py-0.5 text-xs font-medium tabular-nums text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
+                          className="inline-flex items-center gap-1 rounded-[4px] bg-amber-500/15 px-2 py-0.5 text-xs font-medium tabular-nums text-amber-800 dark:bg-amber-400/15 dark:text-amber-300"
                           role="status"
                           title={state.result.error}
                         >

@@ -36,7 +36,7 @@ export function QuotaSignalsSection({ states }: { states: ProviderQuotaState[] }
                     {state.keyLabel || t('keys.quotaKeyRef', { id: state.keyId })}
                   </span>
                   <span className="text-muted-foreground">{t('keys.quotaPoolRef', { pool: state.quotaPoolKey })}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-[3px] bg-muted text-muted-foreground">{state.metric}</span>
+                  <span className="text-xs px-2 py-0.5 rounded-[4px] bg-muted text-muted-foreground">{state.metric}</span>
                   <span className="ml-auto text-xs text-muted-foreground">
                     {state.source} · {Math.round(state.confidence * 100)}%
                   </span>

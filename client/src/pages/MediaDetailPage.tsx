@@ -91,8 +91,8 @@ export default function MediaDetailPage({ modality }: { modality: 'image' | 'vid
         ) : (
           <>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: members.length })}</span>
-              {quota && <span className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums">{quota}</span>}
+              <span className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: members.length })}</span>
+              {quota && <span className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums">{quota}</span>}
             </div>
 
             {/* Providers serving this model — pin one with its id, or toggle it. */}
@@ -105,7 +105,7 @@ export default function MediaDetailPage({ modality }: { modality: 'image' | 'vid
                     <span className="w-28 shrink-0 text-muted-foreground">{m.platform}</span>
                     <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{m.modelId}</code>
                     {m.keyCount === 0 && (
-                      <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">{t('models.noKey')}</span>
+                      <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">{t('models.noKey')}</span>
                     )}
                     <CopyButton text={m.modelId} label={t('models.copyModelName')} />
                     <Switch checked={m.enabled} onCheckedChange={(c) => toggle.mutate({ mediaId: m.id, enabled: c })} />

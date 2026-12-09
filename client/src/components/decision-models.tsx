@@ -52,7 +52,7 @@ function DecisionModelCard({
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-medium">{m.displayName}</span>
             {m.keyCount === 0 && (
-              <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
+              <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
                 {t('models.noKey')}
               </span>
             )}
@@ -196,8 +196,8 @@ function TryDecision({ models }: { models: DecisionModel[] }) {
           {topProbabilities(answer.probabilities).map(([option, p]) => (
             <div key={option} className="flex items-center gap-2 text-xs">
               <span className="w-28 truncate">{option}</span>
-              <div className="h-1.5 flex-1 rounded-[3px] bg-muted">
-                <div className="h-1.5 rounded-[3px] bg-foreground" style={{ width: `${Math.round(p * 100)}%` }} />
+              <div className="h-1.5 flex-1 rounded-[4px] bg-muted">
+                <div className="h-1.5 rounded-[4px] bg-foreground" style={{ width: `${Math.round(p * 100)}%` }} />
               </div>
               <span className="w-10 text-right tabular-nums text-muted-foreground">{Math.round(p * 100)}%</span>
             </div>

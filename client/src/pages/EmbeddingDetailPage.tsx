@@ -73,8 +73,8 @@ export default function EmbeddingDetailPage() {
         ) : (
           <>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: fam.providers.length })}</span>
-              <span className="text-[11px] rounded-[3px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums">{fam.dimensions}d</span>
+              <span className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: fam.providers.length })}</span>
+              <span className="text-[11px] rounded-[4px] px-2 py-0.5 bg-muted text-muted-foreground tabular-nums">{fam.dimensions}d</span>
             </div>
 
             <div className="rounded-2xl border bg-card p-4">
@@ -86,7 +86,7 @@ export default function EmbeddingDetailPage() {
                     <span className="w-28 shrink-0 text-muted-foreground">{p.platform}</span>
                     <code className="min-w-0 flex-1 truncate font-mono text-[11px]">{p.modelId}</code>
                     {p.keyCount === 0 && (
-                      <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">{t('models.noKey')}</span>
+                      <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">{t('models.noKey')}</span>
                     )}
                     <CopyButton text={p.modelId} label={t('models.copyModelName')} />
                   </div>

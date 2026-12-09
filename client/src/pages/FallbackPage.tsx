@@ -92,6 +92,88 @@ function ctxStopIndex(tokens: number): number {
   return best
 }
 
+// Inline weight sliders for the strategy card, mirroring the custom-weights
+// popover's semantics: axes are independent 0–100 values, the server
+// renormalizes any vector, shares read live, and nothing saves until the
+// pointer is released. Outside the custom strategy they display the preset's
+// effective shares, disabled.
+const WEIGHT_SLIDER_AXES: { key: keyof RoutingWeights; tKey: string }[] = [
+  { key: 'reliability', tKey: 'weightReliability' },
+  { key: 'speed', tKey: 'weightSpeed' },
+  { key: 'intelligence', tKey: 'weightIntelligence' },
+]
+
+function weightPercents(w: RoutingWeights): RoutingWeights {
+  return {
+    reliability: Math.round(w.reliability * 100),
+    speed: Math.round(w.speed * 100),
+    intelligence: Math.round(w.intelligence * 100),
+  }
+}
+
+function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
+  weights: RoutingWeights
+  customWeights?: RoutingWeights | null
+  enabled: boolean
+  saving: boolean
+  onSave: (w: RoutingWeights) => void
+}) {
+  const { t } = useI18n()
+  const source = enabled && customWeights ? customWeights : weights
+  const [values, setValues] = useState<RoutingWeights>(() => weightPercents(source))
+  const [dirty, setDirty] = useState(false)
+  const { reliability, speed, intelligence } = source
+  useEffect(() => {
+    if (!dirty) setValues(weightPercents({ reliability, speed, intelligence }))
+  }, [reliability, speed, intelligence, dirty])
+
+  const sum = values.reliability + values.speed + values.intelligence
+
+  function commit() {
+    if (!enabled || saving || !dirty || sum <= 0) return
+    onSave({
+      reliability: values.reliability / 100,
+      speed: values.speed / 100,
+      intelligence: values.intelligence / 100,
+    })
+    setDirty(false)
+  }
+
+  return (
+    <div className="mt-3 space-y-2 border-t pt-3">
+      {WEIGHT_SLIDER_AXES.map(axis => {
+        const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
+        const label = t(`strategies.${axis.tKey}`)
+        return (
+          <div key={axis.key} className="flex items-center gap-3 text-xs">
+            <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={values[axis.key]}
+              disabled={!enabled || saving}
+              onChange={e => {
+                const v = Number(e.target.value)
+                setValues(prev => ({ ...prev, [axis.key]: v }))
+                setDirty(true)
+              }}
+              onPointerUp={commit}
+              onTouchEnd={commit}
+              onBlur={commit}
+              className="h-1 min-w-0 flex-1 cursor-pointer disabled:cursor-default disabled:opacity-50"
+              style={{ accentColor: 'var(--foreground)' }}
+              aria-label={`${label} weight`}
+            />
+            <span className="w-10 shrink-0 text-right font-mono tabular-nums text-muted-foreground">{share}%</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 // Rows rendered up front; a sentinel below the table streams in the rest as
 // you scroll. Keeps first paint cheap when the catalog grows into the
 // hundreds without a virtualization dependency (which would fight dnd-kit).
@@ -498,195 +580,211 @@ export default function FallbackPage() {
 
         {/* Live budget: monthly pools by provider, dynamic rate windows per
             model, and provider-reported balances (incl. AMD points). */}
-        {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
-
-        {/* Strategy selector */}
-        <section className="rounded-3xl border bg-card p-5">
-          <div className="flex items-baseline justify-between mb-3">
-            <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
-            {routing?.weights && (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {t('strategies.weightsSummary', {
-                  reliability: Math.round(routing.weights.reliability * 100),
-                  speed: Math.round(routing.weights.speed * 100),
-                  intelligence: Math.round(routing.weights.intelligence * 100),
-                })}
-                {/* These numbers are not the preset's while the peak-hours
-                    adjustment is firing, so say so right where they are read. */}
-                {routing.peakAdjusted && (
-                  <Tooltip text={t('strategies.peakActiveHint')}>
-                    <span className="ml-1 cursor-help underline decoration-dotted underline-offset-2">
-                      {t('strategies.peakActive')}
-                    </span>
-                  </Tooltip>
-                )}
-              </span>
-            )}
+        {/* Live limits left, routing controls pinned in the right rail */}
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
+            {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
           </div>
+          <div className="space-y-4">
+            {/* Strategy selector */}
+            <section className="rounded-3xl border bg-card p-5">
+              <div className="flex flex-col gap-1 mb-3">
+                <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
+                {routing?.weights && (
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {t('strategies.weightsSummary', {
+                      reliability: Math.round(routing.weights.reliability * 100),
+                      speed: Math.round(routing.weights.speed * 100),
+                      intelligence: Math.round(routing.weights.intelligence * 100),
+                    })}
+                    {/* These numbers are not the preset's while the peak-hours
+                        adjustment is firing, so say so right where they are read. */}
+                    {routing.peakAdjusted && (
+                      <Tooltip text={t('strategies.peakActiveHint')}>
+                        <span className="ml-1 cursor-help underline decoration-dotted underline-offset-2">
+                          {t('strategies.peakActive')}
+                        </span>
+                      </Tooltip>
+                    )}
+                  </span>
+                )}
+              </div>
 
-          {/* Pills left, the quiet "More options" disclosure right. Everything
-              secondary hangs off that toggle so the card reads as one choice. */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
-              {STRATEGIES.map(s => {
-                const pillClass = `px-3 py-1.5 text-xs rounded-lg transition-colors ${
-                  s.key === strategy
-                    ? 'bg-foreground text-background font-medium'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-muted'
-                }`
-                // Decision with nothing able to decide (#1354): the pill opens a
-                // setup guide instead of switching to a strategy that would
-                // route everything as Balanced.
-                const needsSetup = s.key === 'decision' && strategy !== 'decision' && routing?.decision && !routing.decision.ready
-                // The guide explains itself, so it skips the hover blurb, which
-                // would otherwise sit on top of the guide's buttons.
-                if (needsSetup && routing?.decision) {
-                  return (
-                    <DecisionSetupGuide key={s.key} status={routing.decision} className={pillClass}>
-                      {t(`strategies.${s.tKey}`)}
-                    </DecisionSetupGuide>
-                  )
-                }
-                return (
-                  <Tooltip key={s.key} text={t(`strategies.${s.tKey}Blurb`)}>
-                    <button
-                      disabled={strategyMutation.isPending}
-                      onClick={() => strategyMutation.mutate({ strategy: s.key })}
-                      className={pillClass}
-                    >
-                      {t(`strategies.${s.tKey}`)}
-                    </button>
-                  </Tooltip>
-                )
-              })}
-              {strategy === 'custom' && routing && (
-                <CustomWeightsPopover
-                  saved={routing.customWeights}
+              {/* Pills left, the quiet "More options" disclosure right. Everything
+                  secondary hangs off that toggle so the card reads as one choice. */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
+                  {STRATEGIES.map(s => {
+                    const pillClass = `px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                      s.key === strategy
+                        ? 'bg-foreground text-background font-medium'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-muted'
+                    }`
+                    // Decision with nothing able to decide (#1354): the pill opens a
+                    // setup guide instead of switching to a strategy that would
+                    // route everything as Balanced.
+                    const needsSetup = s.key === 'decision' && strategy !== 'decision' && routing?.decision && !routing.decision.ready
+                    // The guide explains itself, so it skips the hover blurb, which
+                    // would otherwise sit on top of the guide's buttons.
+                    if (needsSetup && routing?.decision) {
+                      return (
+                        <DecisionSetupGuide key={s.key} status={routing.decision} className={pillClass}>
+                          {t(`strategies.${s.tKey}`)}
+                        </DecisionSetupGuide>
+                      )
+                    }
+                    return (
+                      <Tooltip key={s.key} text={t(`strategies.${s.tKey}Blurb`)}>
+                        <button
+                          disabled={strategyMutation.isPending}
+                          onClick={() => strategyMutation.mutate({ strategy: s.key })}
+                          className={pillClass}
+                        >
+                          {t(`strategies.${s.tKey}`)}
+                        </button>
+                      </Tooltip>
+                    )
+                  })}
+                  {strategy === 'custom' && routing && (
+                    <CustomWeightsPopover
+                      saved={routing.customWeights}
+                      saving={strategyMutation.isPending}
+                      onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
+                    />
+                  )}
+                  {strategy === 'decision' && routing?.decision && (
+                    <DecisionRoutingPopover
+                      status={routing.decision}
+                      saving={strategyMutation.isPending}
+                      onSave={settings => strategyMutation.mutate({ strategy: 'decision', ...settings })}
+                    />
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={toggleOptions}
+                  aria-expanded={!optionsCollapsed}
+                  className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  {t('strategies.moreOptions')}
+                  <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
+                </button>
+              </div>
+
+              <p className="mt-2 text-xs text-muted-foreground">
+                {isManual ? t('strategies.modeManualHint') : t('strategies.modeScoreHint')}
+              </p>
+
+              {routing?.weights && (
+                <WeightSliders
+                  weights={routing.weights}
+                  customWeights={routing.customWeights}
+                  enabled={strategy === 'custom'}
                   saving={strategyMutation.isPending}
                   onSave={w => strategyMutation.mutate({ strategy: 'custom', weights: w })}
                 />
               )}
-              {strategy === 'decision' && routing?.decision && (
-                <DecisionRoutingPopover
-                  status={routing.decision}
-                  saving={strategyMutation.isPending}
-                  onSave={settings => strategyMutation.mutate({ strategy: 'decision', ...settings })}
-                />
-              )}
-            </div>
 
-            <button
-              type="button"
-              onClick={toggleOptions}
-              aria-expanded={!optionsCollapsed}
-              className="inline-flex items-center gap-1 rounded-lg px-1.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              {t('strategies.moreOptions')}
-              <ChevronDown className={`size-3.5 transition-transform ${optionsCollapsed ? '-rotate-90' : ''}`} />
-            </button>
+              {!optionsCollapsed && (
+                <div className="mt-3 flex flex-col items-start gap-2 border-t pt-3">
+                  {/* Key selection (#919). A separate knob from the strategy above:
+                      that one ranks MODELS, this one picks between several keys of
+                      the same provider. Shown in every mode — manual chain order
+                      still leaves the choice of key open. */}
+                  <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>{t('strategies.keySelection')}</span>
+                    <select
+                      value={keySelection}
+                      disabled={strategyMutation.isPending}
+                      onChange={e => strategyMutation.mutate({ strategy, keySelectionStrategy: e.target.value as KeySelectionStrategy })}
+                      className="rounded-lg border bg-background px-2 py-1.5 text-xs text-foreground"
+                    >
+                      <option value="auto">{t('strategies.keySelectionAuto')}</option>
+                      <option value="least-remaining">{t('strategies.keySelectionLeastRemaining')}</option>
+                      <option value="round-robin">{t('strategies.keySelectionRoundRobin')}</option>
+                    </select>
+                    <Tooltip text={t('strategies.keySelectionHint')}>
+                      <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
+                    </Tooltip>
+                  </label>
+
+                  {/* Cooldown ceiling (#952). Caps the router's OWN bench guesses
+                      (escalation ladder, 402/403 day benches); provider-stated
+                      retry times are never shortened. Shown in every mode: the
+                      ladder runs regardless of how models are ranked. */}
+                  <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>{t('strategies.cooldownCeiling')}</span>
+                    <select
+                      value={routing?.cooldownCeilingMs == null ? '' : String(routing.cooldownCeilingMs)}
+                      disabled={strategyMutation.isPending}
+                      onChange={e => strategyMutation.mutate({ strategy, cooldownCeilingMs: e.target.value === '' ? null : Number(e.target.value) })}
+                      className="rounded-lg border bg-background px-2 py-1.5 text-xs text-foreground"
+                    >
+                      <option value="">{t('strategies.cooldownCeilingDefault')}</option>
+                      <option value={String(10 * 60_000)}>{t('strategies.cooldownCeiling10m')}</option>
+                      <option value={String(60 * 60_000)}>{t('strategies.cooldownCeiling1h')}</option>
+                      <option value={String(6 * 60 * 60_000)}>{t('strategies.cooldownCeiling6h')}</option>
+                    </select>
+                    <Tooltip text={t('strategies.cooldownCeilingHint')}>
+                      <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
+                    </Tooltip>
+                  </label>
+
+                  {/* Exploration toggle (#685 follow-up): a niche knob that gives
+                      unmeasured models a guaranteed chance to be tried so they build
+                      reliability/speed data. Hidden in Manual mode, where
+                      routeRequest ignores it. */}
+                  {!isManual && (
+                    <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        checked={routing?.exploreEnabled ?? false}
+                        disabled={strategyMutation.isPending}
+                        onChange={e => strategyMutation.mutate({ strategy, exploreEnabled: e.target.checked })}
+                        className="size-3.5 accent-foreground"
+                      />
+                      <span>{t('strategies.explore')}</span>
+                      <Tooltip text={t('strategies.exploreHint')}>
+                        <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
+                      </Tooltip>
+                    </label>
+                  )}
+
+                  {/* Peak-hours adjustment (#760): an opt-in tweak to the preset
+                      weights, and off it does nothing at all. Its "(peak hours)"
+                      marker on the weight summary above stays visible either way —
+                      that one explains live behaviour. */}
+                  {!isManual && routing && (
+                    <PeakHoursControls
+                      routing={routing}
+                      strategy={strategy}
+                      saving={strategyMutation.isPending}
+                      onSave={p => strategyMutation.mutate({ strategy, ...p })}
+                    />
+                  )}
+
+                  {/* Minimum reliability floor (#filter): independent of the strategy
+                      snapshot — lives in settings, so it owns its own query/mutation.
+                      Shown in every mode; the floor pre-filters the candidate chain
+                      regardless of how models are ranked. */}
+                  <ReliabilityFloorControl />
+                  {/* Provider-moment failure attribution (#1347, opt-in): 429s, 5xx,
+                      timeouts and transport drops steer the key without counting
+                      against the model's reliability. Off by default. */}
+                  <ProviderMomentControl />
+                </div>
+              )}
+
+            </section>
+
+            {/* Named fallback chains (#960/#895): list/create/activate/delete.
+                Activating a chain makes the table below edit that chain. */}
+            <ChainManager />
+
+            <PenaltyInspector />
           </div>
-
-          <p className="mt-2 text-xs text-muted-foreground">
-            {isManual ? t('strategies.modeManualHint') : t('strategies.modeScoreHint')}
-          </p>
-
-          {!optionsCollapsed && (
-            <div className="mt-3 flex flex-col items-start gap-2 border-t pt-3">
-              {/* Key selection (#919). A separate knob from the strategy above:
-                  that one ranks MODELS, this one picks between several keys of
-                  the same provider. Shown in every mode — manual chain order
-                  still leaves the choice of key open. */}
-              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{t('strategies.keySelection')}</span>
-                <select
-                  value={keySelection}
-                  disabled={strategyMutation.isPending}
-                  onChange={e => strategyMutation.mutate({ strategy, keySelectionStrategy: e.target.value as KeySelectionStrategy })}
-                  className="rounded-lg border bg-background px-2 py-1.5 text-xs text-foreground"
-                >
-                  <option value="auto">{t('strategies.keySelectionAuto')}</option>
-                  <option value="least-remaining">{t('strategies.keySelectionLeastRemaining')}</option>
-                  <option value="round-robin">{t('strategies.keySelectionRoundRobin')}</option>
-                </select>
-                <Tooltip text={t('strategies.keySelectionHint')}>
-                  <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
-                </Tooltip>
-              </label>
-
-              {/* Cooldown ceiling (#952). Caps the router's OWN bench guesses
-                  (escalation ladder, 402/403 day benches); provider-stated
-                  retry times are never shortened. Shown in every mode: the
-                  ladder runs regardless of how models are ranked. */}
-              <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{t('strategies.cooldownCeiling')}</span>
-                <select
-                  value={routing?.cooldownCeilingMs == null ? '' : String(routing.cooldownCeilingMs)}
-                  disabled={strategyMutation.isPending}
-                  onChange={e => strategyMutation.mutate({ strategy, cooldownCeilingMs: e.target.value === '' ? null : Number(e.target.value) })}
-                  className="rounded-lg border bg-background px-2 py-1.5 text-xs text-foreground"
-                >
-                  <option value="">{t('strategies.cooldownCeilingDefault')}</option>
-                  <option value={String(10 * 60_000)}>{t('strategies.cooldownCeiling10m')}</option>
-                  <option value={String(60 * 60_000)}>{t('strategies.cooldownCeiling1h')}</option>
-                  <option value={String(6 * 60 * 60_000)}>{t('strategies.cooldownCeiling6h')}</option>
-                </select>
-                <Tooltip text={t('strategies.cooldownCeilingHint')}>
-                  <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
-                </Tooltip>
-              </label>
-
-              {/* Exploration toggle (#685 follow-up): a niche knob that gives
-                  unmeasured models a guaranteed chance to be tried so they build
-                  reliability/speed data. Hidden in Manual mode, where
-                  routeRequest ignores it. */}
-              {!isManual && (
-                <label className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={routing?.exploreEnabled ?? false}
-                    disabled={strategyMutation.isPending}
-                    onChange={e => strategyMutation.mutate({ strategy, exploreEnabled: e.target.checked })}
-                    className="size-3.5 accent-foreground"
-                  />
-                  <span>{t('strategies.explore')}</span>
-                  <Tooltip text={t('strategies.exploreHint')}>
-                    <span className="cursor-help underline decoration-dotted underline-offset-2">?</span>
-                  </Tooltip>
-                </label>
-              )}
-
-              {/* Peak-hours adjustment (#760): an opt-in tweak to the preset
-                  weights, and off it does nothing at all. Its "(peak hours)"
-                  marker on the weight summary above stays visible either way —
-                  that one explains live behaviour. */}
-              {!isManual && routing && (
-                <PeakHoursControls
-                  routing={routing}
-                  strategy={strategy}
-                  saving={strategyMutation.isPending}
-                  onSave={p => strategyMutation.mutate({ strategy, ...p })}
-                />
-              )}
-
-              {/* Minimum reliability floor (#filter): independent of the strategy
-                  snapshot — lives in settings, so it owns its own query/mutation.
-                  Shown in every mode; the floor pre-filters the candidate chain
-                  regardless of how models are ranked. */}
-              <ReliabilityFloorControl />
-              {/* Provider-moment failure attribution (#1347, opt-in): 429s, 5xx,
-                  timeouts and transport drops steer the key without counting
-                  against the model's reliability. Off by default. */}
-              <ProviderMomentControl />
-            </div>
-          )}
-
-        </section>
-
-        {/* Named fallback chains (#960/#895): list/create/activate/delete.
-            Activating a chain makes the table below edit that chain. */}
-        <ChainManager />
-
-        <PenaltyInspector />
+        </div>
 
         {/* Unified routing / fallback table */}
         {isLoading ? (

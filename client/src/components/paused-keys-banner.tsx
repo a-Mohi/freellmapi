@@ -151,7 +151,7 @@ function PausedKeysBannerInner({
                         key={provider.platform}
                         type="button"
                         onClick={() => onAddProvider(provider.platform as Platform)}
-                        className="inline-flex items-center gap-1 rounded-[3px] bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-background/45 dark:hover:bg-background/75"
+                        className="inline-flex items-center gap-1 rounded-[4px] bg-background/85 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-background/45 dark:hover:bg-background/75"
                       >
                         <Plus className="size-3 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                         {provider.name}

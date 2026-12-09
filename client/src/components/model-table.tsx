@@ -34,8 +34,8 @@ export function AxisBar({ value, color }: { value: number | undefined; color: st
   const v = value ?? 0
   return (
     <div className="flex items-center gap-1.5">
-      <div className="h-1.5 w-12 rounded-[3px] bg-muted overflow-hidden">
-        <div className="h-full rounded-[3px]" style={{ width: `${Math.round(v * 100)}%`, backgroundColor: color }} />
+      <div className="h-1.5 w-12 rounded-[4px] bg-muted overflow-hidden">
+        <div className="h-full rounded-[4px]" style={{ width: `${Math.round(v * 100)}%`, backgroundColor: color }} />
       </div>
       <span className="font-mono text-[11px] text-muted-foreground tabular-nums w-7 text-right">
         {value === undefined ? '–' : Math.round(v * 100)}
@@ -54,7 +54,7 @@ export function AxisNoData() {
   return (
     <Tooltip text={t('models.noDataTitle')}>
       <div className="flex items-center gap-1.5 cursor-help">
-        <div className="h-1.5 w-12 rounded-[3px] border border-dashed border-muted-foreground/30" />
+        <div className="h-1.5 w-12 rounded-[4px] border border-dashed border-muted-foreground/30" />
         <span className="text-[10px] text-muted-foreground/60 whitespace-nowrap">{t('models.noData')}</span>
       </div>
     </Tooltip>
@@ -83,15 +83,15 @@ export function AxisRangeBar({ values, color }: { values: (number | undefined)[]
   if (lo === hi) return <AxisBar value={range.max} color={color} />
   return (
     <div className="flex items-center gap-1.5">
-      <div className="relative h-1.5 w-12 rounded-[3px] bg-muted overflow-hidden">
+      <div className="relative h-1.5 w-12 rounded-[4px] bg-muted overflow-hidden">
         <div
           data-part="spread"
-          className="absolute inset-y-0 left-0 rounded-[3px] opacity-35"
+          className="absolute inset-y-0 left-0 rounded-[4px] opacity-35"
           style={{ width: `${hi}%`, backgroundColor: color }}
         />
         <div
           data-part="floor"
-          className="absolute inset-y-0 left-0 rounded-[3px]"
+          className="absolute inset-y-0 left-0 rounded-[4px]"
           style={{ width: `${lo}%`, backgroundColor: color }}
         />
       </div>
@@ -170,7 +170,7 @@ export function RateLimitBadge({ rows, size = 'sm' }: { rows: RateLimitUsageRow[
       : 'bg-muted text-muted-foreground'
   const scale = size === 'md' ? 'text-[11px] px-2 py-0.5' : 'text-[10px] px-1.5 py-0.5'
   return (
-    <span title={t('models.rateLimitUsageTitle')} className={`rounded-[3px] tabular-nums ${scale} ${tone}`}>
+    <span title={t('models.rateLimitUsageTitle')} className={`rounded-[4px] tabular-nums ${scale} ${tone}`}>
       {t('models.rateLimitUsage', { kind: tightest.kind, used: tightest.used, limit: tightest.limit })}
     </span>
   )
@@ -219,7 +219,7 @@ export function RowContent({
           {row.supportsVision && (
             <span
               title={t('models.visionTitle')}
-              className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400"
+              className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400"
             >
               {t('models.vision')}
             </span>
@@ -227,7 +227,7 @@ export function RowContent({
           {row.supportsTools && (
             <span
               title={t('models.toolsTitle')}
-              className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400"
+              className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400"
             >
               {t('models.tools')}
             </span>
@@ -235,7 +235,7 @@ export function RowContent({
           {row.retiredUpstream && (
             <span
               title={row.retiredReason ?? undefined}
-              className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-rose-600/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-400"
+              className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-rose-600/15 text-rose-700 dark:bg-rose-400/15 dark:text-rose-400"
             >
               {t('models.retired')}
             </span>
@@ -433,7 +433,7 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
               if (!key) return null
               const tier = tierInfoForKey(key)
               return (
-                <span className={`text-[10px] rounded-[3px] px-1.5 py-0.5 font-medium ${tier.className}`} title={`Capability tier: ${tier.label}`}>
+                <span className={`text-[10px] rounded-[4px] px-1.5 py-0.5 font-medium ${tier.className}`} title={`Capability tier: ${tier.label}`}>
                   {tier.label}
                 </span>
               )
@@ -441,24 +441,24 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
             {solo
               ? <span className="text-xs text-muted-foreground" title={memberEndpointTitle(group.members[0], siblings)}>{memberProviderLabel(group.members[0], siblings)}</span>
               : <Tooltip text={t('models.servedBy', { providers: group.members.map(m => memberProviderLabel(m, siblings)).join('\n') })}>
-                  <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: group.members.length })}</span>
+                  <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: group.members.length })}</span>
                 </Tooltip>}
             {quota && (
-              <span title={quota.title} className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums max-w-64 truncate">
+              <span title={quota.title} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums max-w-64 truncate">
                 {quota.text}
               </span>
             )}
             <RateLimitBadge rows={rateRows} />
             {maxCtx > 0 && (
-              <span title={t('models.ctxTitle')} className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
+              <span title={t('models.ctxTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
                 {t('models.ctxBadge', { size: formatContext(maxCtx) })}
               </span>
             )}
             {vision && (
-              <span title={t('models.visionTitle')} className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>
+              <span title={t('models.visionTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>
             )}
             {tools && (
-              <span title={t('models.toolsTitle')} className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>
+              <span title={t('models.toolsTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>
             )}
           </Link>
           {/* Quick-copy the unified model id (#343). Stop propagation so it neither

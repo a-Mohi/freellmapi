@@ -84,14 +84,14 @@ function MediaGroupCard({
       <div className="mb-3 flex items-center gap-2 flex-wrap">
         <Link to={`${detailBase}/${g.slug}`} className="text-sm font-medium hover:underline">{g.label}</Link>
         {g.members.length > 1 ? (
-          <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground">
+          <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground">
             {t('models.providerCount', { count: g.members.length })}
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">{g.members[0].platform}</span>
         )}
         {quota && (
-          <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">{quota}</span>
+          <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">{quota}</span>
         )}
       </div>
 
@@ -102,7 +102,7 @@ function MediaGroupCard({
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium">{m.platform}</span>
                 {m.keyCount === 0 && (
-                  <span className="text-[10px] rounded-[3px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
+                  <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-amber-600/15 text-amber-700 dark:bg-amber-400/15 dark:text-amber-400">
                     {t('models.noKey')}
                   </span>
                 )}

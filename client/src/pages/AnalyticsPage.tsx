@@ -376,7 +376,7 @@ function Panel({ icon: Icon, title, actions, children }: { icon: LucideIcon; tit
 function PlatformDot({ platform }: { platform: string }) {
   return (
     <span
-      className="size-2 rounded-[3px] flex-shrink-0"
+      className="size-2 rounded-[4px] flex-shrink-0"
       style={{ backgroundColor: platformColors[platform] ?? '#94a3b8' }}
     />
   )
@@ -858,9 +858,9 @@ export default function AnalyticsPage() {
                       return (
                         <div key={row.engineId} className="flex items-center gap-3 text-xs">
                           <span className="w-24 shrink-0 truncate text-muted-foreground" title={row.engineId}>{row.displayName}</span>
-                          <div className="h-2.5 flex-1 overflow-hidden rounded-[3px] bg-muted">
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-[4px] bg-muted">
                             <div
-                              className="h-full rounded-[3px]"
+                              className="h-full rounded-[4px]"
                               style={{ width: `${(row.count / max) * 100}%`, backgroundColor: platformColors[platform] ?? primaryFill }}
                             />
                           </div>

@@ -118,7 +118,7 @@ export function DictationButton({ onUnavailable, model, apiKey, disabled, onText
       type="button"
       variant="ghost"
       size="icon"
-      className={`shrink-0 rounded-[3px] ${phase === 'recording' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'} ${className ?? ''}`}
+      className={`shrink-0 rounded-[4px] ${phase === 'recording' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'} ${className ?? ''}`}
       onClick={() => (phase === 'recording' ? stop() : void start())}
       disabled={disabled || phase === 'transcribing'}
       aria-label={label}

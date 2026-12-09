@@ -193,25 +193,25 @@ export function DiscoverModelsDialog({
                   {/* Same chips as the models table, so a discovered row reads
                       the way a registered one will. */}
                   {model.vision && (
-                    <span title={t('models.visionTitle')} className="shrink-0 rounded-[3px] bg-cyan-600/15 px-1.5 py-0.5 text-[10px] text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">
+                    <span title={t('models.visionTitle')} className="shrink-0 rounded-[4px] bg-cyan-600/15 px-1.5 py-0.5 text-[10px] text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">
                       {t('models.vision')}
                     </span>
                   )}
                   {/* #1051: a non-chat model registers into its own table (or,
                       for video, is skipped), so say what the row IS up front. */}
                   {model.kind && (
-                    <span className="shrink-0 rounded-[3px] bg-violet-600/15 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">
+                    <span className="shrink-0 rounded-[4px] bg-violet-600/15 px-1.5 py-0.5 text-[10px] text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">
                       {model.kind}
                     </span>
                   )}
                   {model.contextWindow !== undefined && model.contextWindow > 0 && (
-                    <span title={t('models.ctxTitle')} className="shrink-0 rounded-[3px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
+                    <span title={t('models.ctxTitle')} className="shrink-0 rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground tabular-nums">
                       {t('models.ctxBadge', { size: formatContext(model.contextWindow) })}
                     </span>
                   )}
                   {model.priceNote && (
                     <span
-                      className={`shrink-0 max-w-[140px] truncate rounded-[3px] px-1.5 py-0.5 text-[10px] ${
+                      className={`shrink-0 max-w-[140px] truncate rounded-[4px] px-1.5 py-0.5 text-[10px] ${
                         model.isFree
                           ? 'bg-emerald-600/15 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-400'
                           : 'bg-muted text-muted-foreground'

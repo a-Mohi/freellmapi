@@ -160,7 +160,7 @@ export function ChainManager() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-[3px] bg-muted px-2 py-0.5 text-[11px] text-muted-foreground tabular-nums">
+          <span className="rounded-[4px] bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground tabular-nums">
             {t('chains.count', { count: chains.length })}
           </span>
           <ChevronDown className={`size-4 text-muted-foreground transition-transform ${collapsed ? '-rotate-90' : ''}`} />

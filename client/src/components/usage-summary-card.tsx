@@ -55,7 +55,7 @@ export function UsageSummaryCard({
           missing on tabs with no traffic yet, which is exactly when a reader is
           checking whether the feature is there at all. */}
       {total > 0 ? (
-        <div className="flex h-2.5 rounded-[3px] overflow-hidden bg-muted">
+        <div className="flex h-2.5 rounded-[4px] overflow-hidden bg-muted">
           {spent.map((r, i) => (
             <div
               key={i}
@@ -68,7 +68,7 @@ export function UsageSummaryCard({
           ))}
         </div>
       ) : (
-        <div className="h-2.5 rounded-[3px] bg-muted" />
+        <div className="h-2.5 rounded-[4px] bg-muted" />
       )}
 
       <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-5 gap-y-1.5 text-xs tabular-nums">
