@@ -786,6 +786,8 @@ export default function FallbackPage() {
             <ChainManager />
 
             <PenaltyInspector />
+
+            <DiscoveredModelsPanel />
           </div>
           <div className="min-w-0 xl:col-start-1 xl:row-start-2">
             {/* Unified routing / fallback table */}
@@ -979,12 +981,8 @@ export default function FallbackPage() {
               </>
             )}
 
-            {/* Upstream models this install hasn't registered yet — kept at the very
-                end: it is a background notice, not part of picking/ordering models. */}
           </div>
         </div>
-
-        <DiscoveredModelsPanel />
       </div>
     </div>
   )

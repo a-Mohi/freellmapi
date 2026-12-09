@@ -170,7 +170,7 @@ export function DiscoveredModelsPanel() {
       )}
 
       {open && shown.length > 0 && (
-        <div className="mt-3 overflow-x-auto rounded-xl border">
+        <div className="mt-3 overflow-x-auto rounded-xl border scroll-thin">
           <table className="w-full text-xs">
             <thead className="bg-muted/40 text-left text-muted-foreground">
               <tr>
