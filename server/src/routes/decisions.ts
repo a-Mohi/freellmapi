@@ -43,7 +43,11 @@ const TEST_DECISION = {
     answer: {
       type: 'choice' as const,
       instructions: 'Is this review positive or negative?',
-      criteria: { positive: null, negative: null },
+      // Non-null descriptions: AI SENSE rejects a null criterion with
+      // "criterion must be nonempty text" (its adapter forwards criteria
+      // verbatim), and a bare label reads as an empty criterion to several
+      // other adapters too. Meaningful text keeps every backend happy.
+      criteria: { positive: 'a positive review', negative: 'a negative review' },
     },
   },
 };
