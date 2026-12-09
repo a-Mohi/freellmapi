@@ -504,12 +504,23 @@ analyticsRouter.get('/by-key', (req: Request, res: Response) => {
 // Timeline data
 analyticsRouter.get('/timeline', (req: Request, res: Response) => {
   const range = (req.query.range as string) ?? '7d';
-  const interval = (req.query.interval as string) ?? (range === '24h' ? 'hour' : 'day');
+  // interval is a hardcoded whitelist — never user-controlled SQL. Anything
+  // unrecognized falls back to the range's historical default bucket.
+  const rawInterval = req.query.interval as string | undefined;
+  const interval = rawInterval === 'hour' || rawInterval === 'day' || rawInterval === 'week'
+    ? rawInterval
+    : (range === '24h' ? 'hour' : 'day');
   const since = getSinceTimestamp(range);
   const db = getDb();
 
-  // dateFormat is a hardcoded whitelist — never user-controlled.
-  const dateFormat = interval === 'hour' ? '%Y-%m-%dT%H:00:00' : '%Y-%m-%d';
+  // Week buckets start Monday: '-6 days' then 'weekday 1' lands on the Monday
+  // of the same week for every weekday (Mon→Mon, Sun→previous Mon). The extra
+  // modifiers are fixed literals; only the tz offset stays a bound parameter.
+  const bucketExpr = interval === 'hour'
+    ? `strftime('%Y-%m-%dT%H:00:00', hour, ?)`
+    : interval === 'week'
+      ? `strftime('%Y-%m-%d', hour, ?, '-6 days', 'weekday 1')`
+      : `strftime('%Y-%m-%d', hour, ?)`;
 
   // tzOffset: viewer's local offset from UTC in minutes (480 = UTC+8), sent by
   // the browser so hour/day bucket boundaries follow the viewer's wall clock
@@ -526,7 +537,7 @@ analyticsRouter.get('/timeline', (req: Request, res: Response) => {
   // which keeps the timeline accurate past the raw-row prune window.
   const rows = db.prepare(`
     SELECT
-      strftime(?, hour, ?) as timestamp,
+      ${bucketExpr} as timestamp,
       SUM(total_requests) as requests,
       SUM(success_count) as success_count,
       SUM(error_count) as failure_count,
@@ -536,7 +547,7 @@ analyticsRouter.get('/timeline', (req: Request, res: Response) => {
     WHERE hour >= ?
     GROUP BY timestamp
     ORDER BY timestamp ASC
-  `).all(dateFormat, tzModifier, since) as any[];
+  `).all(tzModifier, since) as any[];
 
   res.json(rows.map(r => ({
     timestamp: r.timestamp,

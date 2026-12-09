@@ -470,6 +470,25 @@ describe('Analytics API', () => {
         expect(body.map((b: any) => b.timestamp)).toEqual(['2026-05-28']);
       }
     });
+
+    it('buckets weeks starting Monday when interval=week', async () => {
+      insertRequest('2026-05-27 12:00:00'); // Wed — week starting Mon 2026-05-25
+      insertRequest('2026-05-31 12:00:00'); // Sun — same Mon-start week
+      insertRequest('2026-06-01 12:00:00'); // Mon — next week
+
+      const { status, body } = await request(app, '/api/analytics/timeline?range=90d&interval=week');
+      expect(status).toBe(200);
+      expect(body.map((b: any) => b.timestamp)).toEqual(['2026-05-25', '2026-06-01']);
+      expect(body.map((b: any) => b.requests)).toEqual([2, 1]);
+    });
+
+    it('falls back to the range default bucket for an unknown interval', async () => {
+      insertRequest('2026-05-28 12:00:00');
+
+      const { status, body } = await request(app, '/api/analytics/timeline?range=24h&interval=bogus');
+      expect(status).toBe(200);
+      expect(body.map((b: any) => b.timestamp)).toEqual(['2026-05-28T12:00:00']);
+    });
   });
 
   describe('90d range', () => {
