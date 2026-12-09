@@ -141,7 +141,7 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="min-w-[220px] max-w-[440px] flex-1 space-y-2">
+    <div className="min-w-[220px] max-w-[320px] flex-1 space-y-2">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
@@ -588,7 +588,7 @@ export default function FallbackPage() {
           </div>
           <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:sticky lg:top-16 lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto lg:pr-1 scroll-thin">
             {/* Strategy selector */}
-            <section className="rounded-3xl border bg-card p-5">
+            <section className="rounded-3xl border bg-card p-4">
               <div className="flex flex-col gap-1 mb-3">
                 <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
                 {routing?.weights && (
@@ -684,9 +684,11 @@ export default function FallbackPage() {
                 </button>
               </div>
 
-              <p className="mt-2 text-xs text-muted-foreground">
-                {isManual ? t('strategies.modeManualHint') : t('strategies.modeScoreHint')}
-              </p>
+              {isManual && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t('strategies.modeManualHint')}
+                </p>
+              )}
 
               <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', optionsCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={optionsCollapsed}>
                 <div className="min-h-0 overflow-hidden">
