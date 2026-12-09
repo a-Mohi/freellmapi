@@ -581,7 +581,7 @@ export default function FallbackPage() {
         {/* Live budget: monthly pools by provider, dynamic rate windows per
             model, and provider-reported balances (incl. AMD points). */}
         {/* Live limits left, routing controls pinned in the right rail */}
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
           </div>
