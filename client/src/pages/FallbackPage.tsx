@@ -581,11 +581,11 @@ export default function FallbackPage() {
         {/* Live budget: monthly pools by provider, dynamic rate windows per
             model, and provider-reported balances (incl. AMD points). */}
         {/* Live limits left, routing controls pinned in the right rail */}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_308px]">
+          <div className="min-w-0 xl:col-start-1 xl:row-start-1">
             {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
           </div>
-          <div className="space-y-4">
+          <div className="space-y-4 xl:col-start-2 xl:row-span-2 xl:sticky xl:top-16 xl:max-h-[calc(100vh-80px)] xl:overflow-y-auto xl:pr-1">
             {/* Strategy selector */}
             <section className="rounded-3xl border bg-card p-5">
               <div className="flex flex-col gap-1 mb-3">
@@ -784,201 +784,203 @@ export default function FallbackPage() {
 
             <PenaltyInspector />
           </div>
-        </div>
-
-        {/* Unified routing / fallback table */}
-        {isLoading ? (
-          <TableSkeleton rows={8} />
-        ) : orderedGroups.length === 0 ? (
-          <EmptyState
-            icon={Boxes}
-            title={t('models.noModelsTitle')}
-            description={<>{t('models.noModelsBefore')}<Link to="/keys" className="underline text-foreground">{t('models.keysPageLink')}</Link>{t('models.noModelsAfter')}</>}
-            action={
-              <Link to="/keys">
-                <Button size="sm">{t('setup.step1Cta')}</Button>
-              </Link>
-            }
-          />
-        ) : (
-          <>
-            {/* Catalog toolbar: search + capability/context filters (#343) */}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="relative w-full sm:max-w-xs">
-                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <input
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                  placeholder={t('models.searchPlaceholder')}
-                  aria-label={t('models.searchPlaceholder')}
-                  className="w-full rounded-xl border bg-card py-1.5 pl-9 pr-8 text-sm outline-none transition-colors focus:border-foreground/30"
-                />
-                {search && (
-                  <button
-                    onClick={() => setSearch('')}
-                    aria-label={t('models.clearSearch')}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    <X className="size-4" />
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Provider filter (#custom): narrow the table to one platform. */}
-                <select
-                  value={platformFilter}
-                  onChange={e => setPlatformFilter(e.target.value)}
-                  aria-label="Provider"
-                  className="rounded-lg border bg-card px-2.5 py-1.5 text-xs text-foreground"
-                >
-                  <option value="">All providers</option>
-                  {platforms.map(p => (
-                    <option key={p} value={p}>{p}</option>
-                  ))}
-                </select>
-                <button
-                  onClick={() => setFilterVision(v => !v)}
-                  aria-pressed={filterVision}
-                  className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${filterVision ? 'bg-foreground text-background border-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
-                >
-                  {t('models.vision')}
-                </button>
-                <button
-                  onClick={() => setFilterTools(v => !v)}
-                  aria-pressed={filterTools}
-                  className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${filterTools ? 'bg-foreground text-background border-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
-                >
-                  {t('models.tools')}
-                </button>
-                {/* Tier filter: group the table by plain-language intelligence
-                    tier instead of scanning ranks (#custom). Click again to clear. */}
-                <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label="Intelligence tier">
-                  {TIER_ORDER.map(tier => (
-                    <button
-                      key={tier}
-                      onClick={() => setTierFilter(tierFilter === tier ? '' : tier)}
-                      aria-pressed={tierFilter === tier}
-                      className={`px-2.5 py-1 text-xs rounded-lg transition-colors ${tierFilter === tier ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
-                    >
-                      {tierInfoForKey(tier).label}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex items-center gap-2 rounded-xl border px-2.5 py-1" role="group" aria-label={t('models.ctxTitle')}>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
-                    {ctxStopLabel(minContext)}{maxContext > 0 ? `–${ctxStopLabel(maxContext)}` : '+'}
-                  </span>
-                  <DualRangeSlider
-                    stops={CTX_STOPS}
-                    lowIndex={ctxStopIndex(minContext)}
-                    highIndex={ctxStopIndex(maxContext || CTX_STOPS[CTX_STOPS.length - 1]!)}
-                    onChange={(lo, hi) => setContextRange(
-                      lo === 0 ? 0 : CTX_STOPS[lo] ?? 0,
-                      // The rightmost thumb means "no maximum".
-                      hi >= CTX_STOPS.length - 1 ? 0 : CTX_STOPS[hi] ?? 0,
-                    )}
-                    formatValue={ctxStopLabel}
-                    ariaLabel={t('models.ctxTitle')}
-                  />
-                </div>
-                <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.bulkToggle')}>
-                  <Tooltip text={t('models.enableAllHint')}>
-                    <button
-                      onClick={() => handleBulkToggle(true)}
-                      disabled={visibleEnabledCount === visibleGroups.length}
-                      className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
-                    >
-                      {t('models.enableAll')}
-                    </button>
-                  </Tooltip>
-                  <Tooltip text={t('models.disableAllHint')}>
-                    <button
-                      onClick={() => handleBulkToggle(false)}
-                      disabled={visibleEnabledCount === 0}
-                      className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
-                    >
-                      {t('models.disableAll')}
-                    </button>
-                  </Tooltip>
-                </div>
-              </div>
-            </div>
-
-            <p className="text-xs text-muted-foreground">
-              {t('models.enabledOfShown', { enabled: visibleEnabledCount, shown: visibleGroups.length })}
-            </p>
-
-            {filtersActive && (
-              <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>{t('models.showingCount', { shown: visibleGroups.length, total: orderedGroups.length })}</span>
-                <button onClick={clearFilters} className="underline hover:text-foreground">{t('models.clearFilters')}</button>
-              </div>
-            )}
-
-            {/* DndContext must wrap OUTSIDE the table: it renders hidden a11y
-                live-region <div>s, which are invalid as direct <table> children. */}
-            {visibleGroups.length === 0 ? (
+          <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+            {/* Unified routing / fallback table */}
+            {isLoading ? (
+              <TableSkeleton rows={8} />
+            ) : orderedGroups.length === 0 ? (
               <EmptyState
-                title={t('models.noMatches')}
+                icon={Boxes}
+                title={t('models.noModelsTitle')}
+                description={<>{t('models.noModelsBefore')}<Link to="/keys" className="underline text-foreground">{t('models.keysPageLink')}</Link>{t('models.noModelsAfter')}</>}
                 action={
-                  <Button variant="outline" size="sm" onClick={clearFilters}>{t('models.clearFilters')}</Button>
+                  <Link to="/keys">
+                    <Button size="sm">{t('setup.step1Cta')}</Button>
+                  </Link>
                 }
               />
             ) : (
-              // One wrapper for both modes: the header stays mounted when the On
-              // sort flips `draggable`, so keyboard focus stays on its button.
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupedDragEnd}>
-                <div className="rounded-2xl border overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <ModelTableHead sort={modelSort} onToggleSort={toggleModelSort} />
-                    {draggable ? (
-                      <SortableContext items={renderedGroups.map(g => `grp:${g.key}`)} strategy={verticalListSortingStrategy}>
-                        <tbody>
-                          {renderedGroups.map(g => (
-                            <SortableGroupRow key={g.key} group={g} rank={rankByKey.get(g.key) ?? 0} editableRank onMoveRank={r => handleMoveGroupRank(g.key, r)} onToggleGroup={handleGroupToggle} allRows={rows} rateUsage={rateUsageByModel} />
-                          ))}
-                        </tbody>
-                      </SortableContext>
-                    ) : (
-                      <tbody>
-                        {renderedGroups.map(g => (
-                          <tr
-                            key={g.key}
-                            onClick={() => navigate(`/models/chat/${encodeURIComponent(g.members[0].canonicalId ?? g.members[0].modelId)}`)}
-                            className={`group/row border-b last:border-0 cursor-pointer transition-colors hover:[&>td]:bg-muted/50 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${g.members.some(m => m.enabled) ? (isGroupDepleted(g.members, rateUsageByModel) ? 'opacity-60' : '') : 'opacity-50'}`}
-                          >
-                            <GroupHeaderCells group={g} rank={rankByKey.get(g.key) ?? 0} onToggleGroup={handleGroupToggle} allRows={rows} rateUsage={rateUsageByModel} />
-                          </tr>
-                        ))}
-                      </tbody>
+              <>
+                {/* Catalog toolbar: search + capability/context filters (#343) */}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      value={search}
+                      onChange={e => setSearch(e.target.value)}
+                      placeholder={t('models.searchPlaceholder')}
+                      aria-label={t('models.searchPlaceholder')}
+                      className="w-full rounded-xl border bg-card py-1.5 pl-9 pr-8 text-sm outline-none transition-colors focus:border-foreground/30"
+                    />
+                    {search && (
+                      <button
+                        onClick={() => setSearch('')}
+                        aria-label={t('models.clearSearch')}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="size-4" />
+                      </button>
                     )}
-                  </table>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Provider filter (#custom): narrow the table to one platform. */}
+                    <select
+                      value={platformFilter}
+                      onChange={e => setPlatformFilter(e.target.value)}
+                      aria-label="Provider"
+                      className="rounded-lg border bg-card px-2.5 py-1.5 text-xs text-foreground"
+                    >
+                      <option value="">All providers</option>
+                      {platforms.map(p => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => setFilterVision(v => !v)}
+                      aria-pressed={filterVision}
+                      className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${filterVision ? 'bg-foreground text-background border-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+                    >
+                      {t('models.vision')}
+                    </button>
+                    <button
+                      onClick={() => setFilterTools(v => !v)}
+                      aria-pressed={filterTools}
+                      className={`px-3 py-1.5 text-xs rounded-lg border transition-colors ${filterTools ? 'bg-foreground text-background border-foreground font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+                    >
+                      {t('models.tools')}
+                    </button>
+                    {/* Tier filter: group the table by plain-language intelligence
+                        tier instead of scanning ranks (#custom). Click again to clear. */}
+                    <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label="Intelligence tier">
+                      {TIER_ORDER.map(tier => (
+                        <button
+                          key={tier}
+                          onClick={() => setTierFilter(tierFilter === tier ? '' : tier)}
+                          aria-pressed={tierFilter === tier}
+                          className={`px-2.5 py-1 text-xs rounded-lg transition-colors ${tierFilter === tier ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+                        >
+                          {tierInfoForKey(tier).label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center gap-2 rounded-xl border px-2.5 py-1" role="group" aria-label={t('models.ctxTitle')}>
+                      <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+                        {ctxStopLabel(minContext)}{maxContext > 0 ? `–${ctxStopLabel(maxContext)}` : '+'}
+                      </span>
+                      <DualRangeSlider
+                        stops={CTX_STOPS}
+                        lowIndex={ctxStopIndex(minContext)}
+                        highIndex={ctxStopIndex(maxContext || CTX_STOPS[CTX_STOPS.length - 1]!)}
+                        onChange={(lo, hi) => setContextRange(
+                          lo === 0 ? 0 : CTX_STOPS[lo] ?? 0,
+                          // The rightmost thumb means "no maximum".
+                          hi >= CTX_STOPS.length - 1 ? 0 : CTX_STOPS[hi] ?? 0,
+                        )}
+                        formatValue={ctxStopLabel}
+                        ariaLabel={t('models.ctxTitle')}
+                      />
+                    </div>
+                    <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.bulkToggle')}>
+                      <Tooltip text={t('models.enableAllHint')}>
+                        <button
+                          onClick={() => handleBulkToggle(true)}
+                          disabled={visibleEnabledCount === visibleGroups.length}
+                          className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+                        >
+                          {t('models.enableAll')}
+                        </button>
+                      </Tooltip>
+                      <Tooltip text={t('models.disableAllHint')}>
+                        <button
+                          onClick={() => handleBulkToggle(false)}
+                          disabled={visibleEnabledCount === 0}
+                          className="rounded-lg px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 disabled:hover:bg-transparent"
+                        >
+                          {t('models.disableAll')}
+                        </button>
+                      </Tooltip>
+                    </div>
+                  </div>
                 </div>
-              </DndContext>
+
+                <p className="text-xs text-muted-foreground">
+                  {t('models.enabledOfShown', { enabled: visibleEnabledCount, shown: visibleGroups.length })}
+                </p>
+
+                {filtersActive && (
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{t('models.showingCount', { shown: visibleGroups.length, total: orderedGroups.length })}</span>
+                    <button onClick={clearFilters} className="underline hover:text-foreground">{t('models.clearFilters')}</button>
+                  </div>
+                )}
+
+                {/* DndContext must wrap OUTSIDE the table: it renders hidden a11y
+                    live-region <div>s, which are invalid as direct <table> children. */}
+                {visibleGroups.length === 0 ? (
+                  <EmptyState
+                    title={t('models.noMatches')}
+                    action={
+                      <Button variant="outline" size="sm" onClick={clearFilters}>{t('models.clearFilters')}</Button>
+                    }
+                  />
+                ) : (
+                  // One wrapper for both modes: the header stays mounted when the On
+                  // sort flips `draggable`, so keyboard focus stays on its button.
+                  <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupedDragEnd}>
+                    <div className="rounded-2xl border overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <ModelTableHead sort={modelSort} onToggleSort={toggleModelSort} />
+                        {draggable ? (
+                          <SortableContext items={renderedGroups.map(g => `grp:${g.key}`)} strategy={verticalListSortingStrategy}>
+                            <tbody>
+                              {renderedGroups.map(g => (
+                                <SortableGroupRow key={g.key} group={g} rank={rankByKey.get(g.key) ?? 0} editableRank onMoveRank={r => handleMoveGroupRank(g.key, r)} onToggleGroup={handleGroupToggle} allRows={rows} rateUsage={rateUsageByModel} />
+                              ))}
+                            </tbody>
+                          </SortableContext>
+                        ) : (
+                          <tbody>
+                            {renderedGroups.map(g => (
+                              <tr
+                                key={g.key}
+                                onClick={() => navigate(`/models/chat/${encodeURIComponent(g.members[0].canonicalId ?? g.members[0].modelId)}`)}
+                                className={`group/row border-b last:border-0 cursor-pointer transition-colors hover:[&>td]:bg-muted/50 [&>td:first-child]:rounded-l-lg [&>td:last-child]:rounded-r-lg ${g.members.some(m => m.enabled) ? (isGroupDepleted(g.members, rateUsageByModel) ? 'opacity-60' : '') : 'opacity-50'}`}
+                              >
+                                <GroupHeaderCells group={g} rank={rankByKey.get(g.key) ?? 0} onToggleGroup={handleGroupToggle} allRows={rows} rateUsage={rateUsageByModel} />
+                              </tr>
+                            ))}
+                          </tbody>
+                        )}
+                      </table>
+                    </div>
+                  </DndContext>
+                )}
+
+                {/* Invisible sentinel: when it nears the viewport the next row chunk
+                    renders. Present only while rows remain, so IO never fires idle. */}
+                {hasMoreRows && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
+
+                {/* Floating action bar — fixed to the viewport so it's always visible,
+                    sliding up when there are unsaved changes and back down on save/discard. */}
+                <FloatingBar show={hasChanges}>
+                  <span className="text-xs text-muted-foreground">{t('common.unsavedChanges')}</span>
+                  <Button variant="outline" size="sm" onClick={() => setLocalEntries(null)}>{t('common.discard')}</Button>
+                  <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
+                    {saveMutation.isPending ? t('common.saving') : t('common.saveChanges')}
+                  </Button>
+                </FloatingBar>
+
+                {unconfiguredPlatforms.length > 0 && (
+                  <p className="text-xs text-muted-foreground">{t('models.hiddenNoKeys', { platforms: unconfiguredPlatforms.join(', ') })}</p>
+                )}
+              </>
             )}
 
-            {/* Invisible sentinel: when it nears the viewport the next row chunk
-                renders. Present only while rows remain, so IO never fires idle. */}
-            {hasMoreRows && <div ref={sentinelRef} className="h-px" aria-hidden="true" />}
+            {/* Upstream models this install hasn't registered yet — kept at the very
+                end: it is a background notice, not part of picking/ordering models. */}
+          </div>
+        </div>
 
-            {/* Floating action bar — fixed to the viewport so it's always visible,
-                sliding up when there are unsaved changes and back down on save/discard. */}
-            <FloatingBar show={hasChanges}>
-              <span className="text-xs text-muted-foreground">{t('common.unsavedChanges')}</span>
-              <Button variant="outline" size="sm" onClick={() => setLocalEntries(null)}>{t('common.discard')}</Button>
-              <Button size="sm" onClick={handleSave} disabled={saveMutation.isPending}>
-                {saveMutation.isPending ? t('common.saving') : t('common.saveChanges')}
-              </Button>
-            </FloatingBar>
-
-            {unconfiguredPlatforms.length > 0 && (
-              <p className="text-xs text-muted-foreground">{t('models.hiddenNoKeys', { platforms: unconfiguredPlatforms.join(', ') })}</p>
-            )}
-          </>
-        )}
-
-        {/* Upstream models this install hasn't registered yet — kept at the very
-            end: it is a background notice, not part of picking/ordering models. */}
         <DiscoveredModelsPanel />
       </div>
     </div>

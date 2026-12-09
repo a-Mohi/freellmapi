@@ -381,7 +381,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   }, [data])
 
   return (
-    <section className={cn('rounded-3xl border bg-card p-5', !bodyCollapsed && 'flex h-full flex-col')}>
+    <section className="rounded-3xl border bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h2 className="text-sm font-medium">{t('models.liveBudget')}</h2>
@@ -436,7 +436,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
             {t('models.liveBudgetHint')}
           </p>
 
-          <div className="mt-2 flex flex-1 flex-col justify-between">
+          <div className="mt-2">
             {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
           </div>
         </>

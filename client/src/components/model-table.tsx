@@ -34,10 +34,10 @@ export function AxisBar({ value, color }: { value: number | undefined; color: st
   const v = value ?? 0
   return (
     <div className="flex items-center gap-1.5">
-      <div className="h-1.5 w-12 rounded-[4px] bg-muted overflow-hidden">
+      <div className="h-1.5 w-5 rounded-[4px] bg-muted overflow-hidden">
         <div className="h-full rounded-[4px]" style={{ width: `${Math.round(v * 100)}%`, backgroundColor: color }} />
       </div>
-      <span className="font-mono text-[11px] text-muted-foreground tabular-nums w-7 text-right">
+      <span className="font-mono text-[10px] text-muted-foreground tabular-nums w-7 text-right">
         {value === undefined ? '–' : Math.round(v * 100)}
       </span>
     </div>
@@ -54,7 +54,7 @@ export function AxisNoData() {
   return (
     <Tooltip text={t('models.noDataTitle')}>
       <div className="flex items-center gap-1.5 cursor-help">
-        <div className="h-1.5 w-12 rounded-[4px] border border-dashed border-muted-foreground/30" />
+        <div className="h-1.5 w-5 rounded-[4px] border border-dashed border-muted-foreground/30" />
         <span className="text-[10px] text-muted-foreground/60 whitespace-nowrap">{t('models.noData')}</span>
       </div>
     </Tooltip>
@@ -83,7 +83,7 @@ export function AxisRangeBar({ values, color }: { values: (number | undefined)[]
   if (lo === hi) return <AxisBar value={range.max} color={color} />
   return (
     <div className="flex items-center gap-1.5">
-      <div className="relative h-1.5 w-12 rounded-[4px] bg-muted overflow-hidden">
+      <div className="relative h-1.5 w-5 rounded-[4px] bg-muted overflow-hidden">
         <div
           data-part="spread"
           className="absolute inset-y-0 left-0 rounded-[4px] opacity-35"
@@ -95,7 +95,7 @@ export function AxisRangeBar({ values, color }: { values: (number | undefined)[]
           style={{ width: `${lo}%`, backgroundColor: color }}
         />
       </div>
-      <span className="font-mono text-[11px] text-muted-foreground tabular-nums min-w-7 text-right whitespace-nowrap">
+      <span className="font-mono text-[10px] text-muted-foreground tabular-nums min-w-6 text-right whitespace-nowrap">
         {lo}–{hi}
       </span>
     </div>
@@ -113,25 +113,25 @@ export function ModelTableHead({ sort, onToggleSort }: {
   const { t } = useI18n()
   return (
     <thead>
-      <tr className="text-left text-muted-foreground border-b">
+      <tr className="text-left text-[11px] text-muted-foreground border-b">
         <th className="py-2 pl-3 pr-1 w-6"></th>
         <th className="py-2 pr-2 w-6 text-center font-medium">#</th>
-        <th className="py-2 pr-3 font-medium">{t('models.columnModel')}</th>
-        <th className="py-2 pr-3 font-medium">
+        <th className="py-2 pr-2 font-medium">{t('models.columnModel')}</th>
+        <th className="py-2 pr-2 font-medium">
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: '#22c55e' }} />{t('strategies.weightReliability')}</span>
         </th>
-        <th className="py-2 pr-3 font-medium">
+        <th className="py-2 pr-2 font-medium">
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: '#3b82f6' }} />{t('strategies.weightSpeed')}</span>
         </th>
-        <th className="py-2 pr-3 font-medium">
+        <th className="py-2 pr-2 font-medium">
           <span className="inline-flex items-center gap-1"><span className="size-2 rounded-sm" style={{ background: '#a855f7' }} />{t('strategies.weightIntelligence')}</span>
         </th>
-        <th className="py-2 pr-3 font-medium">
+        <th className="hidden py-2 pr-2 font-medium min-[1400px]:table-cell">
           <Tooltip text={t('strategies.guardrailsTooltip')}>
             <span className="underline decoration-dotted underline-offset-2 cursor-help">{t('strategies.guardrails')}</span>
           </Tooltip>
         </th>
-        <th className="py-2 pr-3 font-medium text-right">
+        <th className="py-2 pr-2 font-medium text-right">
           <Tooltip text={t('strategies.scoreTooltip')}>
             <span className="underline decoration-dotted underline-offset-2 cursor-help">{t('strategies.scoreColumn')}</span>
           </Tooltip>
@@ -146,7 +146,7 @@ export function ModelTableHead({ sort, onToggleSort }: {
             onToggle={onToggleSort}
           />
         ) : (
-          <th className="py-2 pr-3 font-medium text-right">{t('models.columnOn')}</th>
+          <th className="py-2 pr-2 font-medium text-right">{t('models.columnOn')}</th>
         )}
       </tr>
     </thead>
@@ -209,7 +209,7 @@ export function RowContent({
         {draggable ? dragHandle : <span className="text-muted-foreground/30 select-none">·</span>}
       </td>
       <td className="py-2 pr-2 w-6 text-center font-mono text-xs text-muted-foreground tabular-nums align-middle">{rank}</td>
-      <td className="py-2 pr-3 align-middle">
+      <td className="py-2 pr-2 align-middle">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="font-medium text-sm">{row.displayName}</span>
           <span className="text-xs text-muted-foreground" title={providerTitle}>
@@ -276,16 +276,16 @@ export function RowContent({
           scorer only has its exploration priors, so show an explicit "no data"
           state instead of prior-valued bars (#580). Intelligence is catalog
           metadata and stays. */}
-      <td className="py-2 pr-3 align-middle">{row.totalRequests === 0 ? <AxisNoData /> : <AxisBar value={row.reliability} color="#22c55e" />}</td>
-      <td className="py-2 pr-3 align-middle">{row.totalRequests === 0 ? <AxisNoData /> : <AxisBar value={row.speed} color="#3b82f6" />}</td>
-      <td className="py-2 pr-3 align-middle"><AxisBar value={row.intelligence} color="#a855f7" /></td>
-      <td className="py-2 pr-3 align-middle font-mono text-[11px] text-muted-foreground tabular-nums">
+      <td className="py-2 pr-2 align-middle">{row.totalRequests === 0 ? <AxisNoData /> : <AxisBar value={row.reliability} color="#22c55e" />}</td>
+      <td className="py-2 pr-2 align-middle">{row.totalRequests === 0 ? <AxisNoData /> : <AxisBar value={row.speed} color="#3b82f6" />}</td>
+      <td className="py-2 pr-2 align-middle"><AxisBar value={row.intelligence} color="#a855f7" /></td>
+      <td className="hidden py-2 pr-2 align-middle font-mono text-[11px] text-muted-foreground tabular-nums min-[1400px]:table-cell">
         {guard < 0.999 ? `×${guard.toFixed(2)}` : '—'}
       </td>
-      <td className="py-2 pr-3 align-middle text-right font-mono text-xs font-medium tabular-nums">
+      <td className="py-2 pr-2 align-middle text-right font-mono text-xs font-medium tabular-nums">
         {row.score !== undefined ? row.score.toFixed(3) : '–'}
       </td>
-      <td className="py-2 pr-3 align-middle text-right">
+      <td className="py-2 pr-2 align-middle text-right">
         <Switch checked={row.enabled} onCheckedChange={(c) => onToggle(row.modelDbId, c)} />
       </td>
     </>
@@ -423,25 +423,28 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
           ? <RankEditor rank={rank} onMoveRank={onMoveRank} />
           : rank}
       </td>
-      <td className="py-2 pr-3 align-middle">
+      <td className="py-2 pr-2 align-middle">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Link to={`/models/chat/${detailId}`} aria-label={t('models.viewProviders')} onClick={e => e.stopPropagation()} className="flex items-center gap-2 flex-wrap text-left min-w-0">
-            <span className="font-medium text-sm">{group.label}</span>
+          <Link to={`/models/chat/${detailId}`} aria-label={t('models.viewProviders')} onClick={e => e.stopPropagation()} className="flex min-w-0 flex-col items-start gap-1 text-left">
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="truncate font-medium text-sm" title={group.label}>{group.label}</span>
             {(() => {
               // Capability tier from the catalog's existing sizeLabel (#custom).
               const key = bestTierKey(group.members.map(m => m.sizeLabel))
               if (!key) return null
               const tier = tierInfoForKey(key)
               return (
-                <span className={`text-[10px] rounded-[4px] px-1.5 py-0.5 font-medium ${tier.className}`} title={`Capability tier: ${tier.label}`}>
+                <span className={`shrink-0 text-[10px] rounded-[4px] px-1.5 py-0.5 font-medium ${tier.className}`} title={`Capability tier: ${tier.label}`}>
                   {tier.label}
                 </span>
               )
             })()}
+            </span>
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             {solo
-              ? <span className="text-xs text-muted-foreground" title={memberEndpointTitle(group.members[0], siblings)}>{memberProviderLabel(group.members[0], siblings)}</span>
+              ? <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground" title={memberEndpointTitle(group.members[0], siblings)}>{memberProviderLabel(group.members[0], siblings)}</span>
               : <Tooltip text={t('models.servedBy', { providers: group.members.map(m => memberProviderLabel(m, siblings)).join('\n') })}>
-                  <span className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: group.members.length })}</span>
+                  <span className="shrink-0 text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground">{t('models.providerCount', { count: group.members.length })}</span>
                 </Tooltip>}
             {quota && (
               <span title={quota.title} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums max-w-64 truncate">
@@ -450,16 +453,17 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
             )}
             <RateLimitBadge rows={rateRows} />
             {maxCtx > 0 && (
-              <span title={t('models.ctxTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
+              <span title={t('models.ctxTitle')} className="shrink-0 text-[10px] rounded-[4px] px-1.5 py-0.5 bg-muted text-muted-foreground tabular-nums">
                 {t('models.ctxBadge', { size: formatContext(maxCtx) })}
               </span>
             )}
             {vision && (
-              <span title={t('models.visionTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>
+              <span title={t('models.visionTitle')} className="shrink-0 text-[10px] rounded-[4px] px-1.5 py-0.5 bg-cyan-600/15 text-cyan-700 dark:bg-cyan-400/15 dark:text-cyan-400">{t('models.vision')}</span>
             )}
             {tools && (
-              <span title={t('models.toolsTitle')} className="text-[10px] rounded-[4px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>
+              <span title={t('models.toolsTitle')} className="shrink-0 text-[10px] rounded-[4px] px-1.5 py-0.5 bg-violet-600/15 text-violet-700 dark:bg-violet-400/15 dark:text-violet-400">{t('models.tools')}</span>
             )}
+            </span>
           </Link>
           {/* Quick-copy the unified model id (#343). Stop propagation so it neither
               follows the model link nor triggers the row's navigate-on-click. */}
@@ -472,11 +476,11 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
           </span>
         </div>
       </td>
-      <td className="py-2 pr-3 align-middle">{measured.length === 0 ? <AxisNoData /> : <AxisRangeBar values={measured.map(m => m.reliability)} color="#22c55e" />}</td>
-      <td className="py-2 pr-3 align-middle">{measured.length === 0 ? <AxisNoData /> : <AxisRangeBar values={measured.map(m => m.speed)} color="#3b82f6" />}</td>
-      <td className="py-2 pr-3 align-middle"><AxisRangeBar values={group.members.map(m => m.intelligence)} color="#a855f7" /></td>
-      <td className="py-2 pr-3 align-middle font-mono text-[11px] text-muted-foreground tabular-nums">{guard < 0.999 ? `×${guard.toFixed(2)}` : '—'}</td>
-      <td className="py-2 pr-3 align-middle text-right font-mono text-xs font-medium tabular-nums">
+      <td className="py-2 pr-2 align-middle">{measured.length === 0 ? <AxisNoData /> : <AxisRangeBar values={measured.map(m => m.reliability)} color="#22c55e" />}</td>
+      <td className="py-2 pr-2 align-middle">{measured.length === 0 ? <AxisNoData /> : <AxisRangeBar values={measured.map(m => m.speed)} color="#3b82f6" />}</td>
+      <td className="py-2 pr-2 align-middle"><AxisRangeBar values={group.members.map(m => m.intelligence)} color="#a855f7" /></td>
+      <td className="hidden py-2 pr-2 align-middle font-mono text-[11px] text-muted-foreground tabular-nums min-[1400px]:table-cell">{guard < 0.999 ? `×${guard.toFixed(2)}` : '—'}</td>
+      <td className="py-2 pr-2 align-middle text-right font-mono text-xs font-medium tabular-nums">
         {solo ? (
           best.score !== undefined ? best.score.toFixed(3) : '–'
         ) : (
@@ -488,7 +492,7 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
           </Tooltip>
         )}
       </td>
-      <td className="py-2 pr-3 align-middle text-right" onClick={e => e.stopPropagation()}>
+      <td className="py-2 pr-2 align-middle text-right" onClick={e => e.stopPropagation()}>
         <Switch checked={anyEnabled} onCheckedChange={(c) => onToggleGroup(group.members.map(m => m.modelDbId), c)} />
       </td>
     </>
