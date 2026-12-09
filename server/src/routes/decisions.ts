@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { listDecisionModels, runDecision, setDecisionModelEnabled, DecisionError } from '../services/decision.js';
+import { discoverDecisionModels } from '../services/decision-discovery.js';
 
 // Dashboard: the Models → Decision page. Models come from the catalog's
 // decisionModels registry; this lists them with key and usage counts, lets the
@@ -11,6 +12,30 @@ export const decisionsRouter = Router();
 decisionsRouter.get('/models', (_req: Request, res: Response) => {
   res.json(listDecisionModels());
 });
+
+// Discover decision models on a custom OpenAI-compatible endpoint (read-only).
+// POST /api/decisions/discover { baseUrl, apiKey } probes each /models id against
+// System One and /decide and returns what answered, with its format. The
+// operator then registers the ones they want via POST /api/media/custom.
+const discoverSchema = z.object({
+  baseUrl: z.string().url('baseUrl must be a valid URL'),
+  apiKey: z.string().min(1, 'apiKey is required'),
+});
+
+decisionsRouter.post('/discover', async (req: Request, res: Response) => {
+  const parsed = discoverSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: { message: parsed.error.issues.map(i => i.message).join(', ') } });
+    return;
+  }
+  try {
+    const result = await discoverDecisionModels(parsed.data.baseUrl, parsed.data.apiKey);
+    res.json(result);
+  } catch (err: any) {
+    res.status(502).json({ error: { message: err?.message ?? String(err) } });
+  }
+});
+
 
 const patchSchema = z.object({ enabled: z.boolean() });
 

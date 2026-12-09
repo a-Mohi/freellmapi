@@ -13,6 +13,7 @@ import { CardSkeleton } from '@/components/ui/skeleton'
 import { PageHeader } from '@/components/page-header'
 import { ModelsTabs } from '@/components/models-tabs'
 import { CodeBlock } from '@/components/code-block'
+import { AddCustomDecisionPanel } from '@/components/add-custom-decision-panel'
 import { useI18n } from '@/i18n'
 import {
   decisionExampleCurl,
@@ -235,6 +236,8 @@ export function DecisionModelsView() {
           <code className="rounded bg-muted px-1 py-0.5 font-mono text-[11px]">POST /v1/decisions</code>{' '}
           {t('decision.notRoutingHint')}
         </p>
+
+        <AddCustomDecisionPanel />
 
         {isLoading ? (
           <>
