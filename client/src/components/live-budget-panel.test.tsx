@@ -191,10 +191,12 @@ describe('LiveBudgetPanel', () => {
       parseFloat(([...container.querySelectorAll('div[title]')].find(d => (d as HTMLElement).title.includes(name)) as HTMLElement).style.width)
     const idle = seg('Idle Model')
     const hot = seg('Hot Model')
-    // Headroom 1.0 vs 0.1 of the tightest window -> ~91% vs ~9% of the bar.
-    expect(idle).toBeGreaterThan(85)
-    expect(hot).toBeLessThan(15)
-    expect(idle + hot).toBeCloseTo(100, 5)
+    // Absolute scale (fixed maximum = one full share per model): headroom
+    // 1.0 -> 50% of the track, 0.1 -> 5%. The bar visibly contracts as
+    // models deplete instead of always summing to a full 100%.
+    expect(idle).toBeCloseTo(50, 5)
+    expect(hot).toBeCloseTo(5, 5)
+    expect(idle + hot).toBeCloseTo(55, 5)
   })
 
   it('shows a paused model as depleted in the bar and labelled in its row', () => {

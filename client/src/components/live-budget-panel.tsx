@@ -337,9 +337,11 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   }, [data])
 
   // The one stacked bar (like the original panel): each enabled model's
-  // segment is its REMAINING headroom in its tightest window, so segments
-  // visibly shrink as a model approaches its limit — animated via CSS
-  // width transitions between polls.
+  // segment is its REMAINING headroom in its tightest window, scaled against
+  // a FIXED maximum (one full share per model with windows) — so segments
+  // visibly shrink as models deplete and the whole bar contracts, leaving
+  // grey track where capacity used to be. Animated via CSS width
+  // transitions between polls.
   const segments = useMemo(() => {
     const rows: { key: number; title: string; color: string; headroom: number }[] = []
     for (const p of data.providers) {
@@ -359,8 +361,7 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         })
       }
     }
-    const total = rows.reduce((s, r) => s + r.headroom, 0)
-    return { rows, total }
+    return { rows, possible: Math.max(1, rows.length) }
   }, [data])
 
   return (
@@ -408,14 +409,14 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         </div>
       </div>
 
-      {segments.rows.length > 0 && segments.total > 0 && (
+      {segments.rows.length > 0 && (
         <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border/40">
           {segments.rows.map(r => (
             <div
               key={r.key}
               title={r.title}
-              className="h-full transition-[width] duration-700 ease-out"
-              style={{ width: `${(r.headroom / segments.total) * 100}%`, backgroundColor: r.color }}
+              className="h-full shrink-0 transition-[width] duration-700 ease-out"
+              style={{ width: `${(r.headroom / segments.possible) * 100}%`, backgroundColor: r.color }}
             />
           ))}
         </div>
