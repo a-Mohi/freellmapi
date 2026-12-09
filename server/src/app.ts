@@ -9,6 +9,7 @@ import { clientProfilesRouter } from './routes/client-profiles.js';
 import { conversationsRouter } from './routes/conversations.js';
 import { logsRouter } from './routes/logs.js';
 import { modelsRouter } from './routes/models.js';
+import { providerWatchRouter } from './routes/provider-watch.js';
 import { proxyRouter } from './routes/proxy.js';
 import { responsesRouter } from './routes/responses.js';
 import { anthropicRouter } from './routes/anthropic.js';
@@ -319,6 +320,7 @@ export function createApp(config?: Config) {
   // /v1 key must not open them.
   app.use('/api/logs', requireAuth, logsRouter);
   app.use('/api/models', requireAuth, modelsRouter);
+  app.use('/api/provider-watch', requireAuth, providerWatchRouter);
   app.use('/api/profiles', requireAuth, profilesRouter);
   app.use('/api/fallback', requireAuth, fallbackRouter);
   app.use('/api/embeddings', requireAuth, embeddingsRouter);

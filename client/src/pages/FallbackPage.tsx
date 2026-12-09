@@ -47,6 +47,7 @@ import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
 import { FloatingBar } from '@/components/floating-bar'
 import { ModelsTabs } from '@/components/models-tabs'
+import { DiscoveredModelsPanel } from '@/components/discovered-models-panel'
 import { Tooltip } from '@/components/tooltip'
 import { PenaltyInspector } from '@/components/penalty-inspector'
 import { PeakHoursControls } from '@/components/peak-hours-controls'
@@ -408,6 +409,9 @@ export default function FallbackPage() {
 
         {/* Monthly token budget — moved to the top */}
         {tokenUsage && tokenUsage.totalBudget > 0 && <TokenUsageBar data={tokenUsage} />}
+
+        {/* Upstream models this install hasn't registered yet (notify-only) */}
+        <DiscoveredModelsPanel />
 
         {/* Strategy selector */}
         <section className="rounded-3xl border bg-card p-5">
