@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   DndContext,
   closestCenter,
@@ -16,7 +17,6 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { Boxes, ChevronDown, Search, X } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
 import { toast } from '@/lib/toast'
@@ -42,6 +42,7 @@ import { EmptyState } from '@/components/empty-state'
 import { GettingStarted } from '@/components/getting-started'
 import { GroupHeaderCells, ModelTableHead, SortableGroupRow } from '@/components/model-table'
 import { useModelOnSort } from '@/lib/model-sort'
+import { tierForRank, TIER_ORDER, tierInfo, type ModelTier } from '@/lib/model-tier'
 import { TableSkeleton } from '@/components/ui/skeleton'
 import { TokenUsageBar } from '@/components/token-usage-bar'
 import { PageHeader } from '@/components/page-header'
@@ -109,11 +110,33 @@ export default function FallbackPage() {
   const [staged, setStaged] = useState<{ profileId: number | null; entries: FallbackEntry[] } | null>(null)
   const [optionsCollapsed, setOptionsCollapsed] = useState(readOptionsCollapsed)
 
-  // Catalog search + filter state (#343).
-  const [search, setSearch] = useState('')
-  const [filterVision, setFilterVision] = useState(false)
-  const [filterTools, setFilterTools] = useState(false)
-  const [minContext, setMinContext] = useState(0)
+  // Catalog search + filter state (#343). Kept in the URL, not component state:
+  // the table navigates to a model's detail page on click, and a plain useState
+  // reset the search the moment the operator came back (#custom). useSearchParams
+  // survives the round trip, a refresh, and a shared link.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const search = searchParams.get('q') ?? ''
+  const filterVision = searchParams.get('vision') === '1'
+  const filterTools = searchParams.get('tools') === '1'
+  const minContext = Number(searchParams.get('ctx') ?? '0') || 0
+  const tierFilter = (searchParams.get('tier') ?? '') as ModelTier | ''
+  const platformFilter = searchParams.get('platform') ?? ''
+
+  // Update one URL param without disturbing the others; a falsy value drops it.
+  const setParam = useCallback((key: string, value: string | null) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      if (value === null || value === '' || value === '0') next.delete(key)
+      else next.set(key, value)
+      return next
+    }, { replace: true })
+  }, [setSearchParams])
+  const setSearch = (v: string) => setParam('q', v)
+  const setFilterVision = (fn: (v: boolean) => boolean) => setParam('vision', fn(filterVision) ? '1' : null)
+  const setFilterTools = (fn: (v: boolean) => boolean) => setParam('tools', fn(filterTools) ? '1' : null)
+  const setMinContext = (v: number) => setParam('ctx', v ? String(v) : null)
+  const setTierFilter = (v: ModelTier | '') => setParam('tier', v)
+  const setPlatformFilter = (v: string) => setParam('platform', v)
 
   // The table edits the ACTIVE chain, so it is part of this query's identity
   // (#1021): keyed on 'fallback' alone, switching chains in the manager below
@@ -289,14 +312,26 @@ export default function FallbackPage() {
   // unfiltered manual chain (reordering a filtered subset would be ambiguous).
   const rankByKey = useMemo(() => new Map(orderedGroups.map((g, i) => [g.key, i + 1])), [orderedGroups])
   const query = search.trim().toLowerCase()
-  const filtersActive = query !== '' || filterVision || filterTools || minContext > 0
+  const filtersActive = query !== '' || filterVision || filterTools || minContext > 0 || tierFilter !== '' || platformFilter !== ''
   const visibleGroups = useMemo(() => orderedGroups.filter(g => {
     if (filterVision && !g.members.some(m => m.supportsVision)) return false
     if (filterTools && !g.members.some(m => m.supportsTools)) return false
     if (minContext > 0 && groupMaxContext(g.members) < minContext) return false
+    // Tier filter: a group qualifies when any member sits in the chosen tier,
+    // so a model served by both a frontier and a light provider still shows.
+    if (tierFilter && !g.members.some(m => tierForRank(m.intelligenceRank) === tierFilter)) return false
+    // Provider filter: keep the group when any of its members is served by the
+    // chosen platform, so you can see "everything Groq serves" at a glance.
+    if (platformFilter && !g.members.some(m => m.platform === platformFilter)) return false
     if (query && !groupMatchesQuery(g, query)) return false
     return true
-  }), [orderedGroups, filterVision, filterTools, minContext, query])
+  }), [orderedGroups, filterVision, filterTools, minContext, tierFilter, platformFilter, query])
+
+  // Every platform present in the chain, sorted, for the provider dropdown.
+  const platforms = useMemo(
+    () => [...new Set(allEntries.map(e => e.platform))].sort((a, b) => a.localeCompare(b)),
+    [allEntries],
+  )
   // Sorting by the On column (#2162) only reorders the view: ranks and the
   // saved chain are untouched. Like filtering, it turns drag-to-reorder off,
   // since dragging within a re-sorted list would not map onto the chain.
@@ -324,10 +359,11 @@ export default function FallbackPage() {
   }, [hasMoreRows, renderLimit])
 
   function clearFilters() {
-    setSearch('')
-    setFilterVision(false)
-    setFilterTools(false)
-    setMinContext(0)
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev)
+      for (const k of ['q', 'vision', 'tools', 'ctx', 'tier', 'platform']) next.delete(k)
+      return next
+    }, { replace: true })
   }
 
   function handleGroupToggle(memberIds: number[], enabled: boolean) {
@@ -639,6 +675,18 @@ export default function FallbackPage() {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {/* Provider filter (#custom): narrow the table to one platform. */}
+                <select
+                  value={platformFilter}
+                  onChange={e => setPlatformFilter(e.target.value)}
+                  aria-label="Provider"
+                  className="rounded-lg border bg-card px-2.5 py-1.5 text-xs text-foreground"
+                >
+                  <option value="">All providers</option>
+                  {platforms.map(p => (
+                    <option key={p} value={p}>{p}</option>
+                  ))}
+                </select>
                 <button
                   onClick={() => setFilterVision(v => !v)}
                   aria-pressed={filterVision}
@@ -653,6 +701,20 @@ export default function FallbackPage() {
                 >
                   {t('models.tools')}
                 </button>
+                {/* Tier filter: group the table by plain-language intelligence
+                    tier instead of scanning ranks (#custom). Click again to clear. */}
+                <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label="Intelligence tier">
+                  {TIER_ORDER.map(tier => (
+                    <button
+                      key={tier}
+                      onClick={() => setTierFilter(tierFilter === tier ? '' : tier)}
+                      aria-pressed={tierFilter === tier}
+                      className={`px-2.5 py-1 text-xs rounded-lg transition-colors ${tierFilter === tier ? 'bg-foreground text-background font-medium' : 'text-muted-foreground hover:text-foreground hover:bg-muted'}`}
+                    >
+                      {tierInfo(tier).label}
+                    </button>
+                  ))}
+                </div>
                 <div className="inline-flex items-center gap-1 rounded-xl border p-1" role="group" aria-label={t('models.ctxTitle')}>
                   {CTX_BUCKETS.map(b => (
                     <button

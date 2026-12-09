@@ -9,6 +9,7 @@ import { Tooltip } from '@/components/tooltip'
 import { SortableHeader } from '@/components/sortable-header'
 import type { SortState } from '@/lib/table-sort'
 import type { ModelSortColumn } from '@/lib/model-sort'
+import { bestTier, tierInfo } from '@/lib/model-tier'
 import {
   cleanQuotaLabel,
   formatContext,
@@ -426,6 +427,15 @@ export function GroupHeaderCells({ group, rank, dragHandle, editableRank, onMove
         <div className="flex items-center gap-1.5 min-w-0">
           <Link to={`/models/chat/${detailId}`} aria-label={t('models.viewProviders')} onClick={e => e.stopPropagation()} className="flex items-center gap-2 flex-wrap text-left min-w-0">
             <span className="font-medium text-sm">{group.label}</span>
+            {(() => {
+              // Plain-language tier so the table reads at a glance (#custom).
+              const tier = tierInfo(bestTier(group.members.map(m => m.intelligenceRank)))
+              return (
+                <span className={`text-[10px] rounded-full px-1.5 py-0.5 font-medium ${tier.className}`} title={`Intelligence tier: ${tier.label}`}>
+                  {tier.label}
+                </span>
+              )
+            })()}
             {solo
               ? <span className="text-xs text-muted-foreground" title={memberEndpointTitle(group.members[0], siblings)}>{memberProviderLabel(group.members[0], siblings)}</span>
               : <Tooltip text={t('models.servedBy', { providers: group.members.map(m => memberProviderLabel(m, siblings)).join('\n') })}>
