@@ -141,13 +141,13 @@ function WeightSliders({ weights, customWeights, enabled, saving, onSave }: {
   }
 
   return (
-    <div className="min-w-[220px] max-w-[320px] flex-1 space-y-2">
+    <div className="min-w-[180px] max-w-[220px] flex-1 space-y-1">
       {WEIGHT_SLIDER_AXES.map(axis => {
         const share = sum > 0 ? Math.round((values[axis.key] / sum) * 100) : 0
         const label = t(`strategies.${axis.tKey}`)
         return (
           <div key={axis.key} className="flex items-center gap-3 text-xs">
-            <span className="w-24 shrink-0 text-muted-foreground">{label}</span>
+            <span className="w-20 shrink-0 text-muted-foreground">{label}</span>
             <input
               type="range"
               min={0}
@@ -588,8 +588,8 @@ export default function FallbackPage() {
           </div>
           <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:sticky lg:top-16 lg:max-h-[calc(100vh-80px)] lg:overflow-y-auto lg:pr-1 scroll-thin">
             {/* Strategy selector */}
-            <section className="rounded-3xl border bg-card p-4">
-              <div className="flex flex-col gap-1 mb-3">
+            <section className="rounded-3xl border bg-card px-4 py-3">
+              <div className="flex flex-col gap-1 mb-2">
                 <h2 className="text-sm font-medium">{t('strategies.title')}</h2>
                 {routing?.weights && (
                   <span className="text-xs text-muted-foreground tabular-nums">
@@ -617,7 +617,7 @@ export default function FallbackPage() {
               <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
                 <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border p-1">
                   {STRATEGIES.map(s => {
-                    const pillClass = `px-3 py-1.5 text-xs rounded-lg transition-colors ${
+                    const pillClass = `px-2.5 py-1.5 text-xs rounded-lg transition-colors ${
                       s.key === strategy
                         ? 'bg-foreground text-background font-medium'
                         : 'text-muted-foreground hover:text-foreground hover:bg-muted'
