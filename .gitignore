@@ -28,3 +28,7 @@ monetization/
 
 # Personal Claude Code settings (see CONTRIBUTING.md)
 .claude/settings.local.json
+
+# dev run logs
+dev-server.log
+dev-client.log
