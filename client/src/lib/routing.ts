@@ -377,6 +377,15 @@ export function groupMinContext(members: Row[]): number {
 // Strips the catalog's decorative bits ("free · ", " per IP", "~", "?") so e.g.
 // "free · 40 RPM" → "40 RPM", "free · 200/hr per IP" → "200/hr", "~? (anon)" →
 // "anon". Returns null when nothing meaningful remains.
+//
+// Labels longer than 50 chars are catalog descriptions, not labels — e.g.
+// Kilo's stealth rows carry "Zero-price keyless routes; renewable rate
+// limit, not monthly dollar credits. Shared account allowance, not a
+// separate grant per model." Verbatim as a badge pill that ballooned the
+// model row across multiple lines, so sentence-length strings read as
+// "no label" (the live-budget panel already shows the real pool limits).
+// Real labels fit comfortably under the cap ("500K tokens/day · 5,000
+// req/day" is 32 chars).
 export function cleanQuotaLabel(s: string | undefined): string | null {
   if (!s) return null
   let c = s
@@ -386,7 +395,8 @@ export function cleanQuotaLabel(s: string | undefined): string | null {
     .replace(/\s+/g, ' ')
     .trim()
   c = c.replace(/^\(([^()]*)\)$/, '$1').trim()
-  return c || null
+  if (!c || c.length > 50) return null
+  return c
 }
 
 // The quota badge for a logical model: its summed monthly token budget when it
@@ -404,7 +414,9 @@ export function groupQuotaBadge(
   if (totalBudget > 0) return { text: t('models.aggregateBudget', { count: formatTokens(totalBudget) }), title: t('models.aggregateBudgetTitle') }
   if (maxRpm > 0) return { text: t('models.rateRpm', { count: maxRpm }), title: t('models.rateTitle') }
   if (maxRpd > 0) return { text: t('models.rateRpd', { count: maxRpd }), title: t('models.rateTitle') }
-  if (rateLabelText) return { text: rateLabelText, title: t('models.rateTitle') }
+  // Title carries the full label so a badge truncated by CSS still reads in
+  // full on hover.
+  if (rateLabelText) return { text: rateLabelText, title: rateLabelText }
   return null
 }
 

@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildGroups,
+  cleanQuotaLabel,
   groupMatchesQuery,
+  groupQuotaBadge,
   isGroupDepleted,
   isMemberDepleted,
   isMemberSplit,
@@ -400,6 +402,48 @@ describe('depleted rows (#1015)', () => {
     ]
     const groups = buildGroups(rows, false)
     expect(groups.map(g => g.members[0].modelDbId)).toEqual([2, 1])
+  })
+})
+
+describe('cleanQuotaLabel', () => {
+  it('strips the catalog decorative bits', () => {
+    expect(cleanQuotaLabel('free · 40 RPM')).toBe('40 RPM')
+    expect(cleanQuotaLabel('free · 200/hr per IP')).toBe('200/hr')
+    expect(cleanQuotaLabel('~? (anon)')).toBe('anon')
+    expect(cleanQuotaLabel('free · 500K tokens/day · 5,000 req/day')).toBe('500K tokens/day · 5,000 req/day')
+  })
+
+  it('rejects sentence-length catalog descriptions instead of badging them verbatim', () => {
+    // The stealth/Kilo row label that ballooned the Models row across lines.
+    expect(cleanQuotaLabel(
+      'Zero-price keyless routes; renewable rate limit, not monthly dollar credits. Shared account allowance, not a separate grant per model.',
+    )).toBeNull()
+    expect(cleanQuotaLabel('x'.repeat(51))).toBeNull()
+  })
+
+  it('keeps labels at the cap', () => {
+    expect(cleanQuotaLabel('x'.repeat(50))).toBe('x'.repeat(50))
+  })
+
+  it('returns null for empty input', () => {
+    expect(cleanQuotaLabel(undefined)).toBeNull()
+    expect(cleanQuotaLabel('')).toBeNull()
+  })
+})
+
+describe('groupQuotaBadge with catalog rate labels', () => {
+  const t = (key: string) => key
+  const quotaRow = (monthlyTokenBudget: string): Row =>
+    ({ modelDbId: 1, monthlyTokenBudget }) as Row
+
+  it('shows no badge when the only label is a long description', () => {
+    const members = [quotaRow('Zero-price keyless routes; renewable rate limit, not monthly dollar credits. Shared account allowance, not a separate grant per model.')]
+    expect(groupQuotaBadge(members, t)).toBeNull()
+  })
+
+  it('badges a short rate label, with the full label as its tooltip', () => {
+    const members = [quotaRow('free · 200/hr per IP')]
+    expect(groupQuotaBadge(members, t)).toEqual({ text: '200/hr', title: '200/hr' })
   })
 })
 
