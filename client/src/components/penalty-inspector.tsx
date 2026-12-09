@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ChevronDown, Clock3, Eraser, Gauge, RefreshCcw } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 // Collapse state persists so a returning user keeps their last choice; a fresh
 // install (no stored value) defaults to collapsed to keep the routing page calm.
@@ -152,9 +151,8 @@ export function PenaltyInspector() {
         </div>
       </button>
 
-      <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', collapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={collapsed}>
-        <div className="min-h-0 overflow-hidden">
-          <div className="divide-y">
+      {!collapsed && (
+      <div className="divide-y">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
           <p className="text-xs text-muted-foreground">{t('penaltyInspector.clearAllHint')}</p>
           <button
@@ -168,89 +166,86 @@ export function PenaltyInspector() {
           </button>
         </div>
         {rows.map(row => (
-          <div key={`${row.platform}:${row.modelId}:${row.modelDbId ?? 'missing'}`} className="space-y-1.5 px-4 py-2.5">
-            <div className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm font-medium" title={row.displayName}>{row.displayName}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{row.platform}</span>
-                  {!row.fallbackEnabled && (
-                    <span className="shrink-0 rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                      {t('penaltyInspector.offChain')}
-                    </span>
-                  )}
-                </div>
-                <code className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground" title={row.modelId}>{row.modelId}</code>
-              </div>
-              <div className="flex shrink-0 flex-col items-end gap-0.5 text-xs">
-                <span className="inline-flex items-center gap-1.5">
-                  <Gauge className="size-3.5 text-muted-foreground" />
-                  <span className={`rounded-[4px] px-2 py-0.5 tabular-nums ${penaltyClass(row.penalty.value)}`}>
-                    {t('penaltyInspector.penaltyValue', { value: row.penalty.value })}
+          <div key={`${row.platform}:${row.modelId}:${row.modelDbId ?? 'missing'}`} className="grid gap-3 px-4 py-3">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="truncate text-sm font-medium">{row.displayName}</span>
+                <span className="text-xs text-muted-foreground">{row.platform}</span>
+                {!row.fallbackEnabled && (
+                  <span className="rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {t('penaltyInspector.offChain')}
                   </span>
+                )}
+              </div>
+              <code className="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">{row.modelId}</code>
+              <div className="mt-2 flex flex-wrap gap-1">
+                {row.reasons.map(reason => (
+                  <span key={reason} className="rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                    {t(`penaltyInspector.reasons.${reason}`)}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Gauge className="size-3.5 text-muted-foreground" />
+                <span className={`rounded-[4px] px-2 py-0.5 tabular-nums ${penaltyClass(row.penalty.value)}`}>
+                  {t('penaltyInspector.penaltyValue', { value: row.penalty.value })}
                 </span>
                 {row.penalty.value > 0 && (
-                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground tabular-nums">
                     {t('penaltyInspector.factor', { factor: row.penalty.rateLimitFactor.toFixed(2) })}
                   </span>
                 )}
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1 text-xs">
-              <Clock3 className="size-3.5 shrink-0 text-muted-foreground" />
-              {row.cooldowns.length === 0 ? (
-                <span className="text-muted-foreground">{t('penaltyInspector.noCooldown')}</span>
-              ) : row.cooldowns.map(cooldown => (
-                <span key={`${cooldown.keyId}:${cooldown.expiresAtMs}`} className="inline-flex items-center gap-1 rounded-[4px] bg-sky-600/15 px-2 py-0.5 text-sky-700 dark:text-sky-400">
-                  {t('penaltyInspector.cooldownChip', {
-                    key: cooldown.keyLabel || `#${cooldown.keyId}`,
-                    time: formatDuration(cooldown.expiresInMs),
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => resetCooldown.mutate(cooldown.keyId)}
-                    disabled={resetCooldown.isPending}
-                    aria-label={t('penaltyInspector.resetCooldown')}
-                    title={t('penaltyInspector.resetCooldown')}
-                    className="rounded-[4px] p-0.5 transition-colors hover:bg-sky-700/20 disabled:opacity-50"
-                  >
-                    <RefreshCcw className="size-3" />
-                  </button>
-                </span>
-              ))}
-              {row.reasons.map(reason => (
-                <span key={reason} className="rounded-[4px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                  {t(`penaltyInspector.reasons.${reason}`)}
-                </span>
-              ))}
-            </div>
-
-            <div className="min-w-0 text-xs">
-              {row.recentErrors.length === 0 ? (
-                <span className="text-muted-foreground">{t('penaltyInspector.noRecentErrors')}</span>
-              ) : (
-                <>
-                  <span className="text-muted-foreground">
-                    {t('penaltyInspector.errorsHeading', { count: row.recentErrorCount })}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Clock3 className="size-3.5 text-muted-foreground" />
+                {row.cooldowns.length === 0 ? (
+                  <span className="text-muted-foreground">{t('penaltyInspector.noCooldown')}</span>
+                ) : row.cooldowns.map(cooldown => (
+                  <span key={`${cooldown.keyId}:${cooldown.expiresAtMs}`} className="inline-flex items-center gap-1 rounded-[4px] bg-sky-600/15 px-2 py-0.5 text-sky-700 dark:text-sky-400">
+                    {t('penaltyInspector.cooldownChip', {
+                      key: cooldown.keyLabel || `#${cooldown.keyId}`,
+                      time: formatDuration(cooldown.expiresInMs),
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => resetCooldown.mutate(cooldown.keyId)}
+                      disabled={resetCooldown.isPending}
+                      aria-label={t('penaltyInspector.resetCooldown')}
+                      title={t('penaltyInspector.resetCooldown')}
+                      className="rounded-[4px] p-0.5 transition-colors hover:bg-sky-700/20 disabled:opacity-50"
+                    >
+                      <RefreshCcw className="size-3" />
+                    </button>
                   </span>
-                <div className="mt-0.5 space-y-0.5">
+                ))}
+              </div>
+            </div>
+
+            <div className="min-w-0">
+              <div className="mb-1 text-xs text-muted-foreground">
+                {t('penaltyInspector.errorsHeading', { count: row.recentErrorCount })}
+              </div>
+              {row.recentErrors.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t('penaltyInspector.noRecentErrors')}</p>
+              ) : (
+                <div className="space-y-1">
                   {row.recentErrors.map(error => (
-                    <div key={error.id} className="flex min-w-0 gap-2" title={error.error}>
-                      <span className="shrink-0 text-muted-foreground tabular-nums">{formatTime(error.createdAt)}</span>
-                      <span className="shrink-0 text-muted-foreground">{error.keyLabel || (error.keyId ? `#${error.keyId}` : t('penaltyInspector.noKey'))}</span>
-                      <span className="min-w-0 truncate">{error.error}</span>
+                    <div key={error.id} className="min-w-0 text-xs">
+                      <span className="mr-2 text-muted-foreground tabular-nums">{formatTime(error.createdAt)}</span>
+                      <span className="mr-2 text-muted-foreground">{error.keyLabel || (error.keyId ? `#${error.keyId}` : t('penaltyInspector.noKey'))}</span>
+                      <span title={error.error} className="break-words">{error.error}</span>
                     </div>
                   ))}
                 </div>
-                </>
               )}
             </div>
           </div>
         ))}
-          </div>
-        </div>
       </div>
+      )}
     </section>
   )
 }

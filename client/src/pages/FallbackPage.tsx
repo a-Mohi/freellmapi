@@ -19,7 +19,6 @@ import {
 import { Boxes, ChevronDown, Search, X } from 'lucide-react'
 import { useI18n } from '@/i18n'
 import { apiFetch } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { toast } from '@/lib/toast'
 import {
   buildGroups,
@@ -586,7 +585,7 @@ export default function FallbackPage() {
           <div className="min-w-0 xl:col-start-1 xl:row-start-1">
             {liveBudget && liveBudget.providers.length > 0 && <LiveBudgetPanel data={liveBudget} updatedAt={liveBudgetUpdatedAt} onRefresh={() => { void refetchLiveBudget() }} />}
           </div>
-          <div className="space-y-4 xl:col-start-2 xl:row-span-2 xl:sticky xl:top-16 xl:max-h-[calc(100vh-80px)] xl:overflow-y-auto xl:pr-1 scroll-thin">
+          <div className="space-y-4 xl:col-start-2 xl:row-span-2 xl:sticky xl:top-16 xl:max-h-[calc(100vh-80px)] xl:overflow-y-auto xl:pr-1">
             {/* Strategy selector */}
             <section className="rounded-3xl border bg-card p-5">
               <div className="flex flex-col gap-1 mb-3">
@@ -687,9 +686,8 @@ export default function FallbackPage() {
                 />
               )}
 
-              <div className={cn('grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none', optionsCollapsed ? 'grid-rows-[0fr]' : 'grid-rows-[1fr]')} inert={optionsCollapsed}>
-                <div className="min-h-0 overflow-hidden">
-                  <div className="mt-3 flex flex-col items-start gap-2 border-t pt-3">
+              {!optionsCollapsed && (
+                <div className="mt-3 flex flex-col items-start gap-2 border-t pt-3">
                   {/* Key selection (#919). A separate knob from the strategy above:
                       that one ranks MODELS, this one picks between several keys of
                       the same provider. Shown in every mode — manual chain order
@@ -775,9 +773,8 @@ export default function FallbackPage() {
                       timeouts and transport drops steer the key without counting
                       against the model's reliability. Off by default. */}
                   <ProviderMomentControl />
-                  </div>
                 </div>
-              </div>
+              )}
 
             </section>
 
@@ -786,8 +783,6 @@ export default function FallbackPage() {
             <ChainManager />
 
             <PenaltyInspector />
-
-            <DiscoveredModelsPanel />
           </div>
           <div className="min-w-0 xl:col-start-1 xl:row-start-2">
             {/* Unified routing / fallback table */}
@@ -932,7 +927,7 @@ export default function FallbackPage() {
                   // One wrapper for both modes: the header stays mounted when the On
                   // sort flips `draggable`, so keyboard focus stays on its button.
                   <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleGroupedDragEnd}>
-                    <div className="rounded-2xl border overflow-x-auto scroll-thin">
+                    <div className="rounded-2xl border overflow-x-auto">
                       <table className="w-full text-sm">
                         <ModelTableHead sort={modelSort} onToggleSort={toggleModelSort} />
                         {draggable ? (
@@ -981,8 +976,12 @@ export default function FallbackPage() {
               </>
             )}
 
+            {/* Upstream models this install hasn't registered yet — kept at the very
+                end: it is a background notice, not part of picking/ordering models. */}
           </div>
         </div>
+
+        <DiscoveredModelsPanel />
       </div>
     </div>
   )
