@@ -17,6 +17,8 @@ beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
 })
 beforeEach(() => {
+  // Collapse persistence reads localStorage; start each test with no memory.
+  try { localStorage.clear() } catch { /* ignore */ }
   container = document.createElement('div')
   document.body.appendChild(container)
   root = createRoot(container)
@@ -47,6 +49,20 @@ function provider(partial: Partial<LiveBudgetProvider>): LiveBudgetProvider {
 
 function render(data: LiveBudgetData) {
   act(() => root.render(<I18nProvider><LiveBudgetPanel data={data} /></I18nProvider>))
+}
+
+/** Unmount and mount a fresh tree, as a page navigation/reload would. */
+function remount(data: LiveBudgetData) {
+  act(() => root.unmount())
+  container.remove()
+  container = document.createElement('div')
+  document.body.appendChild(container)
+  root = createRoot(container)
+  render(data)
+}
+
+function bodyToggle(): HTMLButtonElement {
+  return container.querySelector('[data-testid="live-budget-body-toggle"]') as HTMLButtonElement
 }
 
 const emptyTotals = { monthlyBudget: 0, monthlyUsed: 0, monthlyRemaining: 0 }
@@ -131,6 +147,82 @@ describe('LiveBudgetPanel', () => {
     expect(container.textContent).not.toContain('Idle Model')
     const header = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Kilo'))!
     act(() => header.click())
+    expect(container.textContent).toContain('Idle Model')
+  })
+
+  it('collapses the whole body below the heading and bar, and remembers it across remounts', () => {
+    const data: LiveBudgetData = {
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        models: [model({ displayName: 'Visible Model', windows: { ...noWindows(), rpm: win(3, 30) } })],
+      })],
+    }
+    render(data)
+    expect(container.textContent).toContain('Visible Model')
+    expect(bodyToggle().getAttribute('aria-expanded')).toBe('true')
+
+    act(() => bodyToggle().click())
+    // Heading and stacked bar stay; hint and provider sections go.
+    expect(container.textContent).toContain('Live rate limits')
+    expect([...container.querySelectorAll('div[title]')].some(d => (d as HTMLElement).title.includes('Visible Model'))).toBe(true)
+    expect(container.textContent).not.toContain('Visible Model')
+    expect(container.textContent).not.toContain('Groq')
+    expect(localStorage.getItem('freellmapi.liveBudget.bodyCollapsed')).toBe('1')
+
+    // A remount (page navigation/reload) reopens exactly as left: collapsed.
+    remount(data)
+    expect(container.textContent).toContain('Live rate limits')
+    expect(container.textContent).not.toContain('Visible Model')
+    expect(bodyToggle().getAttribute('aria-expanded')).toBe('false')
+
+    // Expanding again is remembered too.
+    act(() => bodyToggle().click())
+    expect(container.textContent).toContain('Visible Model')
+    remount(data)
+    expect(container.textContent).toContain('Visible Model')
+    expect(localStorage.getItem('freellmapi.liveBudget.bodyCollapsed')).toBe('0')
+  })
+
+  it('remembers a pressured provider collapsed across remounts, overriding the default', () => {
+    const data: LiveBudgetData = {
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        models: [model({ displayName: 'Hot Model', windows: { ...noWindows(), rpm: win(29, 30) } })],
+      })],
+    }
+    render(data)
+    // Pressure defaults the section open...
+    expect(container.textContent).toContain('Hot Model')
+    const header = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Groq'))!
+    act(() => header.click())
+    expect(container.textContent).not.toContain('Hot Model')
+    expect(JSON.parse(localStorage.getItem('freellmapi.liveBudget.providerOpen')!)).toEqual({ groq: false })
+
+    // ...but after a remount the remembered choice still wins.
+    remount(data)
+    expect(container.textContent).not.toContain('Hot Model')
+  })
+
+  it('remembers an idle provider expanded across remounts, overriding the default', () => {
+    const data: LiveBudgetData = {
+      generatedAtMs: Date.now(),
+      totals: emptyTotals,
+      providers: [provider({
+        providerKey: 'kilo', platform: 'kilo', label: 'kilo',
+        models: [model({ displayName: 'Idle Model', platform: 'kilo', windows: { ...noWindows(), rpm: win(0, 20) } })],
+      })],
+    }
+    render(data)
+    // No pressure and no reported balance: collapsed by default.
+    expect(container.textContent).not.toContain('Idle Model')
+    const header = [...container.querySelectorAll('button')].find(b => b.textContent?.includes('Kilo'))!
+    act(() => header.click())
+    expect(container.textContent).toContain('Idle Model')
+    expect(JSON.parse(localStorage.getItem('freellmapi.liveBudget.providerOpen')!)).toEqual({ kilo: true })
+
+    remount(data)
     expect(container.textContent).toContain('Idle Model')
   })
 

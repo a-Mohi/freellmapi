@@ -11,6 +11,38 @@ import { cn } from '@/lib/utils'
 const WINDOW_ORDER = ['rpm', 'rph', 'rpd', 'tpm', 'tpd'] as const
 type WindowKind = (typeof WINDOW_ORDER)[number]
 
+// Collapse state is remembered across page visits: the panel body (everything
+// below the heading and stacked bar) as one unit, and each provider section
+// individually. Stored in localStorage like the chain-manager accordion, so
+// the panel reopens exactly as it was left instead of re-deriving defaults.
+const BODY_COLLAPSED_KEY = 'freellmapi.liveBudget.bodyCollapsed'
+const PROVIDER_OPEN_KEY = 'freellmapi.liveBudget.providerOpen'
+
+function readBodyCollapsed(): boolean {
+  try { return localStorage.getItem(BODY_COLLAPSED_KEY) === '1' } catch { return false }
+}
+
+function writeBodyCollapsed(collapsed: boolean) {
+  try { localStorage.setItem(BODY_COLLAPSED_KEY, collapsed ? '1' : '0') } catch { /* ignore */ }
+}
+
+function readProviderOpen(): Record<string, boolean> {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PROVIDER_OPEN_KEY) ?? '{}')
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeProviderOpen(providerKey: string, open: boolean) {
+  try {
+    const map = readProviderOpen()
+    map[providerKey] = open
+    localStorage.setItem(PROVIDER_OPEN_KEY, JSON.stringify(map))
+  } catch { /* ignore */ }
+}
+
 function agoLabel(ms: number): string {
   if (!ms) return '—'
   const secs = Math.max(0, Math.round((Date.now() - ms) / 1000))
@@ -195,7 +227,20 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
   const withoutWindows = p.models.filter(m => m.enabled && !hasAnyWindow(m))
   const offModels = p.models.filter(m => !m.enabled)
   const maxPressure = withWindows.reduce((mx, m) => Math.max(mx, pressureOf(m)), 0)
-  const [open, setOpen] = useState(() => maxPressure > 0 || reported.length > 0 || offModels.length > 0)
+  // A remembered open/closed choice wins over the pressure-based default;
+  // the default only applies the first time a provider is seen.
+  const [open, setOpen] = useState<boolean>(() => {
+    const stored = readProviderOpen()[p.providerKey]
+    return stored ?? (maxPressure > 0 || reported.length > 0 || offModels.length > 0)
+  })
+
+  function toggleOpen() {
+    setOpen(prev => {
+      const next = !prev
+      writeProviderOpen(p.providerKey, next)
+      return next
+    })
+  }
 
   const sorted = [...withWindows].sort((a, b) => pressureOf(b) - pressureOf(a) || a.intelligenceRank - b.intelligenceRank)
 
@@ -203,7 +248,7 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
     <div className="border-t first:border-t-0">
       <button
         type="button"
-        onClick={() => setOpen(o => !o)}
+        onClick={toggleOpen}
         aria-expanded={open}
         className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 py-2.5 text-left"
       >
@@ -258,7 +303,9 @@ function ProviderSection({ p }: { p: LiveBudgetProvider }) {
 // The live-budget panel: providers with available limits first (most
 // pressured first within the group), then exhausted providers, then unknown
 // limits. One clean row per model inside its provider with aligned
-// mini-bars for the rate windows that have published limits.
+// mini-bars for the rate windows that have published limits. Everything
+// below the heading and stacked bar collapses as one body (remembered in
+// localStorage), and each provider section collapses individually too.
 export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   data: LiveBudgetData
   /** Epoch ms of the last successful fetch, for the freshness line. */
@@ -267,6 +314,15 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
   onRefresh?: () => void
 }) {
   const { t } = useI18n()
+  const [bodyCollapsed, setBodyCollapsed] = useState<boolean>(readBodyCollapsed)
+
+  function toggleBody() {
+    setBodyCollapsed(prev => {
+      const next = !prev
+      writeBodyCollapsed(next)
+      return next
+    })
+  }
 
   const providers = useMemo(() => {
     // Ordering: providers with available (measurable, unexhausted) limits
@@ -333,6 +389,16 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
           )}
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleBody}
+            aria-expanded={!bodyCollapsed}
+            aria-label={bodyCollapsed ? t('common.show') : t('common.hide')}
+            data-testid="live-budget-body-toggle"
+            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <ChevronDown className={cn('size-3.5 transition-transform', !bodyCollapsed && 'rotate-180')} />
+          </button>
           {onRefresh && (
             <button
               type="button"
@@ -360,13 +426,17 @@ export function LiveBudgetPanel({ data, updatedAt, onRefresh }: {
         </div>
       )}
 
-      <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-        {t('models.liveBudgetHint')}
-      </p>
+      {!bodyCollapsed && (
+        <>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            {t('models.liveBudgetHint')}
+          </p>
 
-      <div className="mt-2">
-        {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
-      </div>
+          <div className="mt-2">
+            {providers.map(p => <ProviderSection key={p.providerKey} p={p} />)}
+          </div>
+        </>
+      )}
     </section>
   )
 }
