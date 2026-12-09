@@ -59,6 +59,7 @@ export function DiscoveredModelsPanel() {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState<PriceFilter>('free')
+  const [platformSel, setPlatformSel] = useState('')
 
   const { data, isLoading } = useQuery<WatchPayload>({
     queryKey: ['provider-watch'],
@@ -81,9 +82,10 @@ export function DiscoveredModelsPanel() {
   })
 
   const all = data?.models ?? []
-  const shown = all.filter(m => matchesFilter(m, filter))
+  const shown = all.filter(m => matchesFilter(m, filter) && (platformSel === '' || m.platform === platformSel))
   const freeCount = all.filter(m => m.isFree === true).length
   const unknownCount = all.filter(m => m.isFree === null).length
+  const platforms = [...new Set(all.map(m => m.platform))].sort((a, b) => a.localeCompare(b))
 
   if (isLoading || !data?.enabled) return null
 
@@ -99,6 +101,19 @@ export function DiscoveredModelsPanel() {
           </Tooltip>
         </div>
         <div className="flex items-center gap-2">
+          {platforms.length > 1 && (
+            <select
+              value={platformSel}
+              onChange={e => setPlatformSel(e.target.value)}
+              aria-label="Provider"
+              className="rounded-lg border bg-card px-2 py-1 text-xs text-foreground"
+            >
+              <option value="">All providers</option>
+              {platforms.map(p => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          )}
           {/* Price filter: free only (default) vs. include unclassified */}
           <div className="inline-flex items-center gap-1 rounded-lg border p-0.5 text-xs">
             <button

@@ -177,7 +177,7 @@ describe('decision routes', () => {
     expect(res.body).toMatchObject({ success: true, model: '@cf/cloudflare/clef-flash', provider: 'cloudflare', answer: 'positive' });
     expect(typeof res.body.latencyMs).toBe('number');
     const sent = JSON.parse(((globalThis.fetch as any).mock.calls[0][1] as RequestInit).body as string);
-    expect(sent.questions.answer).toMatchObject({ type: 'choice', criteria: { positive: null, negative: null } });
+    expect(sent.questions.answer).toMatchObject({ type: 'choice', criteria: { positive: 'a positive review', negative: 'a negative review' } });
   });
 
   // Two rows can share a model id: a custom relay registered next to the catalog
