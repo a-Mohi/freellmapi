@@ -1,0 +1,171 @@
+name: Sync upstream
+
+# Fork upkeep for a-Mohi/freellmapi: periodically merge
+# tashfeenahmed/freellmapi (upstream) into a sync/upstream branch, run the
+# full gate (build + lint + tests + desktop typecheck/tests), and open a PR
+# *inside this fork* (base: main) for a human to merge. Nothing ever lands
+# on main without that explicit merge click, and nothing here opens PRs
+# against the upstream repo.
+#
+# Conflicts are never auto-resolved: the run aborts the merge, files an
+# issue listing the conflicted files, and stops. Resolution is manual —
+# check out main locally, merge upstream, fix, and push the result to
+# sync/upstream; the verify job below then re-runs the gate on the branch
+# and the PR becomes mergeable.
+#
+# Fork caveat: scheduled workflows are disabled in public forks until a
+# maintainer enables them once from the repo's Actions tab. Manual runs
+# ("Run workflow") work regardless.
+
+on:
+  schedule:
+    - cron: '23 5 * * *' # daily 05:23 UTC
+  workflow_dispatch:
+  push:
+    branches: [sync/upstream]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Configure bot identity
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Add upstream and fetch
+        run: |
+          git remote add upstream https://github.com/tashfeenahmed/freellmapi.git
+          git fetch upstream main
+          git fetch origin main
+
+      - name: Check whether upstream has new commits
+        id: check
+        run: |
+          if git merge-base --is-ancestor upstream/main origin/main; then
+            echo "has_new=false" >> "$GITHUB_OUTPUT"
+            echo "Upstream is already fully contained in main — nothing to sync." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "has_new=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### New upstream commits"
+              echo '```'
+              git log --oneline origin/main..upstream/main
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Merge upstream into sync branch
+        if: steps.check.outputs.has_new == 'true'
+        id: merge
+        run: |
+          git checkout -B sync/upstream origin/main
+          if git merge --no-edit upstream/main; then
+            echo "conflict=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "conflict=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Merge conflicts — manual resolution needed"
+              echo '```'
+              git diff --name-only --diff-filter=U
+              echo '```'
+              echo "Resolve locally on branch sync/upstream (based on main), push the fixes, and the verify job re-runs the gate. Then merge the PR."
+            } >> "$GITHUB_STEP_SUMMARY"
+            git merge --abort
+          fi
+
+      - name: Open conflict issue
+        if: steps.merge.outputs.conflict == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh issue list --state open --search 'Upstream sync conflict' --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -z "$existing" ]; then
+            cat > /tmp/issue-body.md <<EOF
+          The scheduled upstream merge hit conflicts. See the run summary for the conflicted files:
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          To resolve: check out main locally, merge upstream/main, fix the conflicts preserving this fork's behaviour, push the result to branch sync/upstream, and this sync's verify job will re-run the gate. Then merge the resulting PR into main.
+          EOF
+            gh issue create --title 'Upstream sync conflict — manual resolution needed' --body-file /tmp/issue-body.md
+          fi
+
+      - name: Fail the run on conflict (issue filed above)
+        if: steps.merge.outputs.conflict == 'true'
+        run: exit 1
+
+      - name: Setup Node
+        if: steps.check.outputs.has_new == 'true' && steps.merge.outputs.conflict != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install, build, lint, test (the gate)
+        if: steps.check.outputs.has_new == 'true' && steps.merge.outputs.conflict != 'true'
+        id: gate
+        run: |
+          npm ci
+          npm run build
+          npm run lint
+          npm test
+          npm --prefix desktop ci --ignore-scripts
+          npm --prefix desktop run typecheck
+          npm --prefix desktop test
+
+      - name: Push sync branch and open PR
+        if: always() && steps.check.outputs.has_new == 'true' && steps.merge.outputs.conflict != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GATE_OUTCOME: ${{ steps.gate.outcome }}
+        run: |
+          git push --force origin sync/upstream
+          existing=$(gh pr list --head sync/upstream --base main --state open --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -z "$existing" ]; then
+            cat > /tmp/pr-body.md <<EOF
+          Automated merge of \`tashfeenahmed/freellmapi\` (upstream/main) into this fork's main.
+
+          Gate (build + lint + root tests + desktop typecheck/tests): **$GATE_OUTCOME**
+          Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+
+          Merge this PR to bring the fork up to date. If the gate failed, fix the sync/upstream branch first — pushing fixes there re-runs verification.
+          EOF
+            gh pr create --base main --head sync/upstream --title 'Sync upstream (tashfeenahmed/freellmapi)' --body-file /tmp/pr-body.md
+          fi
+
+  verify:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install, build, lint, test (the gate)
+        run: |
+          npm ci
+          npm run build
+          npm run lint
+          npm test
+          npm --prefix desktop ci --ignore-scripts
+          npm --prefix desktop run typecheck
+          npm --prefix desktop test
