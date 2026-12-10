@@ -21,7 +21,7 @@ export type { UpdateState };
 
 const { autoUpdater } = electronUpdater;
 
-const RELEASES_URL = 'https://github.com/tashfeenahmed/freellmapi/releases/latest';
+const RELEASES_URL = 'https://github.com/a-Mohi/freellmapi/releases/latest';
 // The Store's own page for this app: Store installs get their updates there.
 const STORE_URL = 'ms-windows-store://pdp/?productid=9PBN6G8K2B7F';
 const BACKGROUND_INTERVAL_MS = 6 * 60 * 60 * 1000;
