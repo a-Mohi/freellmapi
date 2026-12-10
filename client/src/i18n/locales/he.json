@@ -308,7 +308,23 @@
     "disableAll": "Disable all",
     "enableAllHint": "Turn on every model shown, then Save",
     "disableAllHint": "Turn off every model shown, then Save",
-    "enabledOfShown": "{enabled} of {shown} shown models are in the chain"
+    "enabledOfShown": "{enabled} of {shown} shown models are in the chain",
+    "egressHeading": "נתיב רשת",
+    "egressInherit": "ירושה",
+    "egressDirect": "חיבור ישיר",
+    "egressProxy": "דרך פרוקסי",
+    "egressProxyUrl": "כתובת פרוקסי או VPN",
+    "egressGlobalProxy": "פרוקסי גלובלי",
+    "egressViaProxy": "דרך פרוקסי {host}",
+    "egressInheritNow": "משתמש בהגדרות המפתח, הספק וההגדרות הגלובליות. כעת: {route}.",
+    "egressProxyEmpty": "אם ריק, נעשה שימוש בכתובת הפרוקסי הגלובלי.",
+    "egressHint": "רק המודל הזה של הספק משתמש בנתיב הזה. גם בדיקות תקינות וניסיונות חוזרים משתמשים בו.",
+    "egressTest": "בדיקת נתיב",
+    "egressTestOk": "הספק הושג תוך {ms} ms",
+    "egressTestFail": "לא ניתן להגיע לספק: {reason}",
+    "egressBadgeProxy": "פרוקסי",
+    "egressAccordion": "הגדרות פרוקסי",
+    "egressInheritShort": "ירושה ({route})"
   },
   "strategies": {
     "explore": "חקירת דגמים שטרם נמדדו",
@@ -764,7 +780,11 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "modelRoutes": "מודלים עם נתיב משלהם",
+    "modelRoutesHint": "מודלים אלה מתעלמים מההגדרות שלמעלה. שנו אותם בדף המודל.",
+    "modelRoutesReset": "איפוס",
+    "modelRoutesResetAll": "איפוס הכול"
   },
   "backups": {
     "title": "Backups",
@@ -1301,7 +1321,20 @@
     "strategyBalanced": "Balanced",
     "strategySmartest": "Smartest",
     "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategyReliable": "Most reliable",
+    "rules": "כללי מילות מפתח",
+    "rulesHint": "הוסף מודלים מהקטלוג לשרשרת זו לפי שם",
+    "rulesInclude": "הוסף מודלים שהשם שלהם מכיל",
+    "rulesIncludePlaceholder": "coder, devstral",
+    "rulesExclude": "חוץ משמות שמכילים",
+    "rulesExcludePlaceholder": "mini",
+    "rulesMatches": "תואמים כעת: {count}",
+    "rulesMore": "+{count} נוספים",
+    "rulesNone": "אף מודל בקטלוג לא תואם למילים האלה.",
+    "rulesNote": "מודלים חדשים שתואמים מצטרפים לשרשרת זו כשהקטלוג מתעדכן. מודל שהסרת נשאר בחוץ.",
+    "rulesSaved": "מוסיף: {words}",
+    "rulesSavedHint": "מודלים בקטלוג שבשמם מופיעות מילים אלה מצטרפים לשרשרת זו אוטומטית.",
+    "rulesFailed": "לא ניתן לשמור את כללי מילות המפתח."
   },
   "updates": {
     "versionAvailable": "גרסה {version} זמינה",

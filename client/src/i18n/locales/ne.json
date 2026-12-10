@@ -308,7 +308,23 @@
     "disableAll": "Disable all",
     "enableAllHint": "Turn on every model shown, then Save",
     "disableAllHint": "Turn off every model shown, then Save",
-    "enabledOfShown": "{enabled} of {shown} shown models are in the chain"
+    "enabledOfShown": "{enabled} of {shown} shown models are in the chain",
+    "egressHeading": "नेटवर्क मार्ग",
+    "egressInherit": "पूर्वनिर्धारित प्रयोग",
+    "egressDirect": "सीधा जडान",
+    "egressProxy": "प्रोक्सी हुँदै",
+    "egressProxyUrl": "प्रोक्सी वा VPN ठेगाना",
+    "egressGlobalProxy": "विश्वव्यापी प्रोक्सी",
+    "egressViaProxy": "प्रोक्सी {host} हुँदै",
+    "egressInheritNow": "कुञ्जी, प्रदायक र विश्वव्यापी सेटिङ प्रयोग गर्छ। अहिले: {route}।",
+    "egressProxyEmpty": "खाली भए विश्वव्यापी प्रोक्सी ठेगाना प्रयोग हुन्छ।",
+    "egressHint": "यो प्रदायकको यो मोडेलले मात्र यो मार्ग प्रयोग गर्छ। स्वास्थ्य जाँच र पुन: प्रयासले पनि यही प्रयोग गर्छन्।",
+    "egressTest": "मार्ग परीक्षण",
+    "egressTestOk": "{ms} ms मा प्रदायकमा पुग्यो",
+    "egressTestFail": "प्रदायकमा पुग्न सकिएन: {reason}",
+    "egressBadgeProxy": "प्रोक्सी",
+    "egressAccordion": "प्रोक्सी सेटिङ",
+    "egressInheritShort": "पूर्वनिर्धारित ({route})"
   },
   "strategies": {
     "explore": "नमापिएका मोडेलहरू अन्वेषण गर्नुहोस्",
@@ -764,7 +780,11 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "modelRoutes": "आफ्नै मार्ग भएका मोडेलहरू",
+    "modelRoutesHint": "यी मोडेलहरूले माथिका सेटिङ प्रयोग गर्दैनन्। मोडेलको पृष्ठमा परिवर्तन गर्नुहोस्।",
+    "modelRoutesReset": "रिसेट",
+    "modelRoutesResetAll": "सबै रिसेट"
   },
   "backups": {
     "title": "Backups",
@@ -1301,7 +1321,20 @@
     "strategyBalanced": "Balanced",
     "strategySmartest": "Smartest",
     "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategyReliable": "Most reliable",
+    "rules": "किवर्ड नियमहरू",
+    "rulesHint": "नामका आधारमा क्याटलग मोडेलहरू यो चेनमा थप्नुहोस्",
+    "rulesInclude": "नाममा यो भएका मोडेलहरू थप्नुहोस्",
+    "rulesIncludePlaceholder": "coder, devstral",
+    "rulesExclude": "यो भएका नामहरू बाहेक",
+    "rulesExcludePlaceholder": "mini",
+    "rulesMatches": "अहिले मिल्ने: {count}",
+    "rulesMore": "+{count} थप",
+    "rulesNone": "यी शब्दहरूसँग कुनै क्याटलग मोडेल मिल्दैन।",
+    "rulesNote": "क्याटलग अपडेट हुँदा मिल्ने नयाँ मोडेलहरू यो चेनमा जोडिन्छन्। तपाईंले हटाएको मोडेल बाहिरै रहन्छ।",
+    "rulesSaved": "थप्छ: {words}",
+    "rulesSavedHint": "नाममा यी शब्द भएका क्याटलग मोडेलहरू स्वतः यो चेनमा जोडिन्छन्।",
+    "rulesFailed": "किवर्ड नियमहरू सुरक्षित गर्न सकिएन।"
   },
   "updates": {
     "versionAvailable": "संस्करण {version} उपलब्ध छ",

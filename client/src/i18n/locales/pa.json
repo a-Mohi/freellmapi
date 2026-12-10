@@ -308,7 +308,23 @@
     "disableAll": "Disable all",
     "enableAllHint": "Turn on every model shown, then Save",
     "disableAllHint": "Turn off every model shown, then Save",
-    "enabledOfShown": "{enabled} of {shown} shown models are in the chain"
+    "enabledOfShown": "{enabled} of {shown} shown models are in the chain",
+    "egressHeading": "ਨੈੱਟਵਰਕ ਰੂਟ",
+    "egressInherit": "ਡਿਫੌਲਟ ਵਰਤੋ",
+    "egressDirect": "ਸਿੱਧਾ ਕਨੈਕਸ਼ਨ",
+    "egressProxy": "ਪ੍ਰੌਕਸੀ ਰਾਹੀਂ",
+    "egressProxyUrl": "ਪ੍ਰੌਕਸੀ ਜਾਂ VPN ਪਤਾ",
+    "egressGlobalProxy": "ਗਲੋਬਲ ਪ੍ਰੌਕਸੀ",
+    "egressViaProxy": "ਪ੍ਰੌਕਸੀ {host} ਰਾਹੀਂ",
+    "egressInheritNow": "ਕੁੰਜੀ, ਪ੍ਰਦਾਤਾ ਅਤੇ ਗਲੋਬਲ ਸੈਟਿੰਗਾਂ ਵਰਤਦਾ ਹੈ। ਹੁਣ: {route}।",
+    "egressProxyEmpty": "ਖਾਲੀ ਹੋਣ 'ਤੇ ਗਲੋਬਲ ਪ੍ਰੌਕਸੀ ਪਤਾ ਵਰਤਿਆ ਜਾਂਦਾ ਹੈ।",
+    "egressHint": "ਸਿਰਫ਼ ਇਸ ਪ੍ਰਦਾਤਾ ਦਾ ਇਹ ਮਾਡਲ ਇਹ ਰੂਟ ਵਰਤਦਾ ਹੈ। ਹੈਲਥ ਚੈੱਕ ਅਤੇ ਮੁੜ ਕੋਸ਼ਿਸ਼ਾਂ ਵੀ ਇਸਨੂੰ ਵਰਤਦੀਆਂ ਹਨ।",
+    "egressTest": "ਰੂਟ ਟੈਸਟ ਕਰੋ",
+    "egressTestOk": "{ms} ms ਵਿੱਚ ਪ੍ਰਦਾਤਾ ਤੱਕ ਪਹੁੰਚਿਆ",
+    "egressTestFail": "ਪ੍ਰਦਾਤਾ ਤੱਕ ਨਹੀਂ ਪਹੁੰਚ ਸਕਿਆ: {reason}",
+    "egressBadgeProxy": "ਪ੍ਰੌਕਸੀ",
+    "egressAccordion": "ਪ੍ਰੌਕਸੀ ਸੈਟਿੰਗਾਂ",
+    "egressInheritShort": "ਡਿਫੌਲਟ ({route})"
   },
   "strategies": {
     "explore": "ਬਿਨਾਂ ਮਾਪੇ ਮਾਡਲਾਂ ਦੀ ਖੋਜ ਕਰੋ",
@@ -764,7 +780,11 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "modelRoutes": "ਆਪਣੇ ਰੂਟ ਵਾਲੇ ਮਾਡਲ",
+    "modelRoutesHint": "ਇਹ ਮਾਡਲ ਉੱਪਰ ਦੀਆਂ ਸੈਟਿੰਗਾਂ ਨਹੀਂ ਵਰਤਦੇ। ਮਾਡਲ ਦੇ ਪੰਨੇ 'ਤੇ ਬਦਲੋ।",
+    "modelRoutesReset": "ਰੀਸੈੱਟ",
+    "modelRoutesResetAll": "ਸਭ ਰੀਸੈੱਟ ਕਰੋ"
   },
   "backups": {
     "title": "Backups",
@@ -1301,7 +1321,20 @@
     "strategyBalanced": "Balanced",
     "strategySmartest": "Smartest",
     "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategyReliable": "Most reliable",
+    "rules": "ਕੀਵਰਡ ਨਿਯਮ",
+    "rulesHint": "ਨਾਂ ਨਾਲ ਕੈਟਾਲਾਗ ਮਾਡਲ ਇਸ ਚੇਨ ਵਿੱਚ ਜੋੜੋ",
+    "rulesInclude": "ਉਹ ਮਾਡਲ ਜੋੜੋ ਜਿਨ੍ਹਾਂ ਦੇ ਨਾਂ ਵਿੱਚ ਹੈ",
+    "rulesIncludePlaceholder": "coder, devstral",
+    "rulesExclude": "ਉਹਨਾਂ ਨਾਂਵਾਂ ਨੂੰ ਛੱਡ ਕੇ ਜਿਨ੍ਹਾਂ ਵਿੱਚ ਹੈ",
+    "rulesExcludePlaceholder": "mini",
+    "rulesMatches": "ਹੁਣ ਮੇਲ: {count}",
+    "rulesMore": "+{count} ਹੋਰ",
+    "rulesNone": "ਇਨ੍ਹਾਂ ਸ਼ਬਦਾਂ ਨਾਲ ਕੋਈ ਕੈਟਾਲਾਗ ਮਾਡਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦਾ।",
+    "rulesNote": "ਕੈਟਾਲਾਗ ਅੱਪਡੇਟ ਹੋਣ 'ਤੇ ਮੇਲ ਖਾਂਦੇ ਨਵੇਂ ਮਾਡਲ ਇਸ ਚੇਨ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਜਾਂਦੇ ਹਨ। ਤੁਹਾਡੇ ਵੱਲੋਂ ਹਟਾਇਆ ਮਾਡਲ ਬਾਹਰ ਹੀ ਰਹਿੰਦਾ ਹੈ।",
+    "rulesSaved": "ਜੋੜਦਾ ਹੈ: {words}",
+    "rulesSavedHint": "ਨਾਂ ਵਿੱਚ ਇਹ ਸ਼ਬਦ ਵਾਲੇ ਕੈਟਾਲਾਗ ਮਾਡਲ ਆਪਣੇ-ਆਪ ਇਸ ਚੇਨ ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਜਾਂਦੇ ਹਨ।",
+    "rulesFailed": "ਕੀਵਰਡ ਨਿਯਮ ਸੇਵ ਨਹੀਂ ਹੋ ਸਕੇ।"
   },
   "updates": {
     "versionAvailable": "ਸੰਸਕਰਣ {version} ਉਪਲਬਧ ਹੈ",

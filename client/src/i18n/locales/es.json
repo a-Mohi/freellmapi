@@ -308,7 +308,23 @@
     "disableAll": "Desactivar todos",
     "enableAllHint": "Activa todos los modelos mostrados y luego guarda",
     "disableAllHint": "Desactiva todos los modelos mostrados y luego guarda",
-    "enabledOfShown": "{enabled} de {shown} modelos mostrados están en la cadena"
+    "enabledOfShown": "{enabled} de {shown} modelos mostrados están en la cadena",
+    "egressHeading": "Ruta de red",
+    "egressInherit": "Heredar",
+    "egressDirect": "Conexión directa",
+    "egressProxy": "A través de un proxy",
+    "egressProxyUrl": "Dirección del proxy o VPN",
+    "egressGlobalProxy": "proxy global",
+    "egressViaProxy": "Por el proxy {host}",
+    "egressInheritNow": "Usa los ajustes de la clave, del proveedor y globales. Ahora: {route}.",
+    "egressProxyEmpty": "Si está vacío, usa la dirección del proxy global.",
+    "egressHint": "Solo el modelo de este proveedor usa esta ruta. Las comprobaciones de estado y los reintentos también la usan.",
+    "egressTest": "Probar ruta",
+    "egressTestOk": "Proveedor alcanzado en {ms} ms",
+    "egressTestFail": "No se pudo alcanzar el proveedor: {reason}",
+    "egressBadgeProxy": "Proxy",
+    "egressAccordion": "Ajustes del proxy",
+    "egressInheritShort": "Heredar ({route})"
   },
   "strategies": {
     "explore": "Explorar modelos sin mediciones",
@@ -764,7 +780,11 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "modelRoutes": "Modelos con ruta propia",
+    "modelRoutesHint": "Estos modelos ignoran los ajustes de arriba. Cámbialos en la página de cada modelo.",
+    "modelRoutesReset": "Restablecer",
+    "modelRoutesResetAll": "Restablecer todo"
   },
   "backups": {
     "title": "Backups",
@@ -1301,7 +1321,20 @@
     "strategyBalanced": "Balanced",
     "strategySmartest": "Smartest",
     "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategyReliable": "Most reliable",
+    "rules": "Reglas de palabras clave",
+    "rulesHint": "Añade modelos del catálogo a esta cadena por nombre",
+    "rulesInclude": "Añadir modelos cuyo nombre contenga",
+    "rulesIncludePlaceholder": "coder, devstral",
+    "rulesExclude": "Excepto nombres que contengan",
+    "rulesExcludePlaceholder": "mini",
+    "rulesMatches": "Coincidencias ahora: {count}",
+    "rulesMore": "+{count} más",
+    "rulesNone": "Ningún modelo del catálogo coincide con estas palabras.",
+    "rulesNote": "Los modelos nuevos que coincidan se unen a esta cadena cuando se actualiza el catálogo. Un modelo que quites se queda fuera.",
+    "rulesSaved": "Añade: {words}",
+    "rulesSavedHint": "Los modelos del catálogo con estas palabras en el nombre se unen a esta cadena automáticamente.",
+    "rulesFailed": "No se pudieron guardar las reglas de palabras clave."
   },
   "updates": {
     "versionAvailable": "La versión {version} está disponible",

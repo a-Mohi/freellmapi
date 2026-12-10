@@ -308,7 +308,23 @@
     "disableAll": "Disable all",
     "enableAllHint": "Turn on every model shown, then Save",
     "disableAllHint": "Turn off every model shown, then Save",
-    "enabledOfShown": "{enabled} of {shown} shown models are in the chain"
+    "enabledOfShown": "{enabled} of {shown} shown models are in the chain",
+    "egressHeading": "નેટવર્ક રૂટ",
+    "egressInherit": "ડિફોલ્ટ",
+    "egressDirect": "સીધું જોડાણ",
+    "egressProxy": "પ્રોક્સી મારફતે",
+    "egressProxyUrl": "પ્રોક્સી અથવા VPN સરનામું",
+    "egressGlobalProxy": "વૈશ્વિક પ્રોક્સી",
+    "egressViaProxy": "પ્રોક્સી {host} મારફતે",
+    "egressInheritNow": "કી, પ્રદાતા અને વૈશ્વિક સેટિંગ્સ વાપરે છે. હાલમાં: {route}.",
+    "egressProxyEmpty": "ખાલી હોય તો વૈશ્વિક પ્રોક્સી સરનામું વપરાય છે.",
+    "egressHint": "ફક્ત આ પ્રદાતાનું મોડેલ આ રૂટ વાપરે છે. હેલ્થ ચેક અને ફરી પ્રયાસો પણ તે વાપરે છે.",
+    "egressTest": "રૂટ ચકાસો",
+    "egressTestOk": "{ms} ms માં પ્રદાતા સુધી પહોંચ્યું",
+    "egressTestFail": "પ્રદાતા સુધી પહોંચી શકાયું નહીં: {reason}",
+    "egressBadgeProxy": "પ્રોક્સી",
+    "egressAccordion": "પ્રોક્સી સેટિંગ્સ",
+    "egressInheritShort": "ડિફોલ્ટ ({route})"
   },
   "strategies": {
     "explore": "માપ્યા વગરના મોડલ્સ એક્સપ્લોર કરો",
@@ -764,7 +780,11 @@
     "groupHandleCopyFailed": "Couldn't copy to the clipboard",
     "capUsagePercent": "{used} of {cap} ({pct}%)",
     "capWarning80": "Over 80% of this cap — the server logs a budget alert at this point.",
-    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset."
+    "capExhaustedWarning": "Cap reached — new requests are rejected until the monthly reset.",
+    "modelRoutes": "પોતાના રૂટ સાથેના મોડેલ",
+    "modelRoutesHint": "આ મોડેલ ઉપરની સેટિંગ્સને અવગણે છે. મોડેલના પેજ પર બદલો.",
+    "modelRoutesReset": "રીસેટ",
+    "modelRoutesResetAll": "બધું રીસેટ કરો"
   },
   "backups": {
     "title": "Backups",
@@ -1301,7 +1321,20 @@
     "strategyBalanced": "Balanced",
     "strategySmartest": "Smartest",
     "strategyFastest": "Fastest",
-    "strategyReliable": "Most reliable"
+    "strategyReliable": "Most reliable",
+    "rules": "કીવર્ડ નિયમો",
+    "rulesHint": "નામ દ્વારા કેટલોગ મોડેલ આ સાંકળમાં ઉમેરો",
+    "rulesInclude": "જે મોડેલના નામમાં આ હોય તે ઉમેરો",
+    "rulesIncludePlaceholder": "coder, devstral",
+    "rulesExclude": "સિવાય કે જે નામમાં આ હોય",
+    "rulesExcludePlaceholder": "mini",
+    "rulesMatches": "હાલ મેળ ખાતા: {count}",
+    "rulesMore": "+{count} વધુ",
+    "rulesNone": "આ શબ્દો સાથે કોઈ કેટલોગ મોડેલ મેળ ખાતું નથી.",
+    "rulesNote": "કેટલોગ અપડેટ થાય ત્યારે નવા મેળ ખાતા મોડેલ આ સાંકળમાં જોડાય છે. તમે દૂર કરેલું મોડેલ બહાર જ રહે છે.",
+    "rulesSaved": "ઉમેરે છે: {words}",
+    "rulesSavedHint": "નામમાં આ શબ્દો ધરાવતા કેટલોગ મોડેલ આપમેળે આ સાંકળમાં જોડાય છે.",
+    "rulesFailed": "કીવર્ડ નિયમો સાચવી શકાયા નહીં."
   },
   "updates": {
     "versionAvailable": "સંસ્કરણ {version} ઉપલબ્ધ છે",
