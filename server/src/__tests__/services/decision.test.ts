@@ -64,17 +64,21 @@ describe('decision service', () => {
   });
 
   it('has adapters for the supported decision platforms', () => {
-    expect([...DECISION_PLATFORMS].sort()).toEqual(['aisense', 'apinex', 'beatapi', 'blockrun', 'classifierdev', 'cloudflare', 'custom', 'google', 'halx', 'kilo', 'meganova', 'nutrient', 'openrouter', 'silvr', 'tanod']);
+    expect([...DECISION_PLATFORMS].sort()).toEqual(['aisense', 'apinex', 'beatapi', 'blockrun', 'classifierdev', 'cloudflare', 'custom', 'google', 'halx', 'kilo', 'meganova', 'munito', 'nutrient', 'nyckel', 'openrouter', 'silvr', 'tanod']);
     // Custom endpoints are user-registered (#1777): the catalog never adds or prunes them.
-    expect([...CATALOG_DECISION_PLATFORMS].sort()).toEqual(['aisense', 'apinex', 'beatapi', 'blockrun', 'classifierdev', 'cloudflare', 'google', 'halx', 'kilo', 'meganova', 'nutrient', 'openrouter', 'silvr', 'tanod']);
+    expect([...CATALOG_DECISION_PLATFORMS].sort()).toEqual(['aisense', 'apinex', 'beatapi', 'blockrun', 'classifierdev', 'cloudflare', 'google', 'halx', 'kilo', 'meganova', 'munito', 'nutrient', 'nyckel', 'openrouter', 'silvr', 'tanod']);
   });
 
   function seed(platform: string, model: string) {
     getDb().prepare("INSERT INTO media_models (platform,model_id,display_name,modality,priority,enabled,quota_label) VALUES (?,?,?,'decision',20,1,'free')").run(platform, model, model);
   }
 
-  it.each(['openrouter','kilo'])('validates a free tool selection on %s and never runs the tool', async platform => {
-    const model='scaledown/toolcall:free';
+  it.each([
+    ['openrouter', 'scaledown/toolcall:free'],
+    ['openrouter', 'scaledown/toolcall-fast:free'],
+    ['kilo', 'scaledown/toolcall:free'],
+    ['kilo', 'scaledown/toolcall-fast:free'],
+  ] as const)('validates a free tool selection on %s %s and never runs the tool', async (platform, model) => {
     seed(platform,model); addKey(platform);
     const response=(name:string,cost:number)=>json({model,usage:{cost},choices:[{message:{tool_calls:[{type:'function',function:{name,arguments:'{}'}}]}}]});
     const fn=mockFetch(()=>response('option_1',0));

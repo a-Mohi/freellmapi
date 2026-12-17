@@ -11,9 +11,11 @@ import { runRerank, RerankError, rerankRetryAfterSec } from '../services/rerank.
 import { runSearch, SearchError, searchRetryAfterSec, listSearchEngines } from '../services/search.js';
 import { runDecision, DecisionError, decisionRetryAfterSec, listDecisionModels, DECISION_QUESTION_TYPES } from '../services/decision.js';
 import { retryAfterSeconds } from '../lib/retry-hint.js';
+import { isLoopbackRequest } from '../lib/loopback.js';
 import { runImageGeneration, runVideoGeneration, runSpeech, runTranscription, MediaError, MAX_TRANSCRIPTION_BYTES } from '../services/media.js';
 import multer from 'multer';
-import { getDb } from '../db/index.js';
+import { getDb, getUnifiedApiKey } from '../db/index.js';
+import { createHmac } from 'node:crypto';
 import { retiredUpstreamSwitchedOffSql } from '../services/model-state.js';
 import { getActiveProfileId } from '../services/profile-models.js';
 import { resolveAuth, prependSystemPrompt, invalidApiKeyMessage, type ResolvedAuth } from '../lib/system-prompt.js';
@@ -1288,16 +1290,21 @@ const SpeechBody = z.object({
 });
 
 proxyRouter.post('/audio/speech', async (req: Request, res: Response) => {
-  if (!requireInferenceAuth(req, res)) return;
+  const auth = requireInferenceAuth(req, res);
+  if (!auth) return;
   const parsed = SpeechBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: { message: 'Invalid request: `input` is required', type: 'invalid_request_error' } });
     return;
   }
   try {
+    // Never let a profile, forwarded request, or user-supplied body flag opt in.
+    const personal = auth.kind === 'unified' && isLoopbackRequest(req)
+      && /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host ?? '')
+      && !Object.keys(req.headers).some(h => /^(?:forwarded|x-forwarded-.*|x-real-ip|via|cf-connecting-ip|true-client-ip)$/i.test(h));
     const result = await runSpeech(parsed.data.model, {
       input: parsed.data.input, voice: parsed.data.voice, format: parsed.data.response_format,
-    });
+    }, personal);
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('X-Provider', safeHeaderValue(result.platform));
     res.send(result.audio);
@@ -2437,7 +2444,10 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
   // Streaming requests participate in the cache too: same canonical key (the
   // request content is identical), but hits are looked up in the streaming
   // store and replayed as SSE rather than JSON (see below).
-  const cacheKey = (cacheActive(cacheDirective) && isCacheableTemperature(temperature))
+  // Sponsored turns should never be replayed to a different authenticated user.
+  const kadoOptions = clientModel === 'kado' ? { kadoSubject: createHmac('sha256', getUnifiedApiKey())
+    .update('freellmapi:kado:v1:' + (auth.kind === 'profile' ? 'profile:' + auth.profileId : 'local-owner')).digest('hex') } : {};
+  const cacheKey = (requestedModel !== 'kado' && cacheActive(cacheDirective) && isCacheableTemperature(temperature))
     ? computeCacheKey({
         model: requestedModel, messages, temperature, top_p, max_tokens, tools, tool_choice, parallel_tool_calls,
         // Normalized stop (providerSafeStop), i.e. what is actually forwarded.
@@ -2913,7 +2923,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
         try {
           const gen = route.provider.streamChatCompletion(
             route.apiKey, outboundMessages, route.modelId,
-            { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, stream_options: parsed.data.stream_options, ...samplingParams, contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
+            { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, stream_options: parsed.data.stream_options, ...samplingParams, ...(route.platform === 'kado' ? kadoOptions : {}), contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
             quotaContextForRoute(route, 'chat/completions'),
           );
 
@@ -3301,7 +3311,7 @@ proxyRouter.post('/chat/completions', async (req: Request, res: Response) => {
       } else {
         const result = await route.provider.chatCompletion(
           route.apiKey, outboundMessages, route.modelId,
-          { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, ...samplingParams, contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
+          { temperature, max_tokens, top_p, stop, tools, tool_choice, parallel_tool_calls, ...samplingParams, ...(route.platform === 'kado' ? kadoOptions : {}), contextBudget, signal: AbortSignal.any([clientAbort.signal, hedgeAbort.signal]) },
           quotaContextForRoute(route, 'chat/completions'),
         );
 
